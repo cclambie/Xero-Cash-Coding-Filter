@@ -5,15 +5,6 @@
 
   console.log('Xero Cash Coding Filter: Extension loaded');
 
-  // Store filter values globally so they persist when row is re-added
-  const filterState = {
-    payee: '',
-    reference: '',
-    description: ''
-  };
-
-  let mutationObserver = null;
-
   // Wait for the DOM to be ready
   function init() {
     // Check if the required elements exist
@@ -30,49 +21,11 @@
     console.log('Xero Cash Coding Filter: Elements found, initializing...');
     addLoadAllButton();
     addFilterRow();
-    setupMutationObserver();
-  }
-
-  // Setup MutationObserver to watch for table changes
-  function setupMutationObserver() {
-    const tableHeader = document.getElementById('ext-gen26');
-    if (!tableHeader) {
-      console.log('Xero Cash Coding Filter: Cannot setup observer - table header not found');
-      return;
-    }
-
-    // Disconnect existing observer if any
-    if (mutationObserver) {
-      mutationObserver.disconnect();
-    }
-
-    // Create new observer
-    mutationObserver = new MutationObserver((mutations) => {
-      // Check if filter row still exists
-      const filterRow = document.getElementById('xero-filter-row');
-      
-      if (!filterRow) {
-        XCCFLog('Filter row was removed, re-adding...');
-        // Small delay to ensure Xero has finished its updates
-        setTimeout(() => {
-          addFilterRow();
-        }, 100);
-      }
-    });
-
-    // Start observing the table header for changes
-    mutationObserver.observe(tableHeader, {
-      childList: true,
-      subtree: true,
-      attributes: false
-    });
-
-    XCCFLog('MutationObserver setup complete');
   }
 
   // Add "Load all" button next to "Show more" button
   function addLoadAllButton() {
-    XCCFLog('addLoadAllButton');
+    XCCFLog('addLoadAllButton')
     const showMoreButton = document.querySelector('span.text[data-automationid="Show more-button"]');
     if (!showMoreButton) return;
 
@@ -94,7 +47,6 @@
     if (link && span) {
       link.onclick = function(e) {
         e.preventDefault();
-        e.stopPropagation();
         loadAllRows();
         return false;
       };
@@ -109,6 +61,7 @@
 
   // Parse the "Displaying X of Y" text
   function getDisplayCounts() {
+    XCCFLog('getDisplayCounts')
     const totalSpan = document.querySelector('span.total');
     if (!totalSpan) {
       console.log('Xero Cash Coding Filter: Total span not found');
@@ -125,7 +78,7 @@
       };
     }
     
-    XCCFLog('Could not parse display text: ' + text);
+    XCCFLog('Could not parse display text:'+ text);
     return null;
   }
 
@@ -208,7 +161,7 @@
 
   // Wait for row count to increase
   function waitForRowsToLoad(previousCount, timeout = 10000) {
-    XCCFLog('waitForRowsToLoad start');
+    XCCFLog('waitForRowstoLoad start')
     return new Promise((resolve, reject) => {
       const startTime = Date.now();
       const pollInterval = 500; // Check every 500ms
@@ -242,6 +195,7 @@
       }
 
       checkCount();
+      addFilterRow();
     });
   }
 
@@ -265,6 +219,7 @@
     }
 
     console.log(`Xero Cash Coding Filter: Initial counts - ${initialCounts.current} of ${initialCounts.total}`);
+    addFilterRow();
 
     // Check if all rows are already loaded
     if (initialCounts.current >= initialCounts.total) {
@@ -348,7 +303,7 @@
             }
           }
         } catch (error) {
-          XCCFLog('Unexpected error: ' + error);
+          XCCFLog('Unexpected error:'+ error);
           updateLoadAllButtonText('Load all');
           alert('An unexpected error occurred. Please try again.');
         }
@@ -368,34 +323,19 @@
   // Add filter row to the table header
   function addFilterRow() {
     const tableHeader = document.getElementById('ext-gen26');
-    if (!tableHeader) {
-      XCCFLog('addFilterRow: table header not found');
-      return;
-    }
+    if (!tableHeader) return;
 
     const headerTable = tableHeader.querySelector('table');
-    if (!headerTable) {
-      XCCFLog('addFilterRow: header table not found');
-      return;
-    }
+    if (!headerTable) return;
 
     const thead = headerTable.querySelector('thead');
-    if (!thead) {
-      XCCFLog('addFilterRow: thead not found');
-      return;
-    }
+    if (!thead) return;
 
     // Check if filter row already exists
-    if (document.getElementById('xero-filter-row')) {
-      XCCFLog('addFilterRow: filter row already exists');
-      return;
-    }
+    if (document.getElementById('xero-filter-row')) return;
 
     const headerRow = thead.querySelector('tr.x-grid3-hd-row');
-    if (!headerRow) {
-      XCCFLog('addFilterRow: header row not found');
-      return;
-    }
+    if (!headerRow) return;
 
     // Create filter row
     const filterRow = document.createElement('tr');
@@ -424,10 +364,9 @@
         checkbox.id = 'xero-filter-select-all';
         checkbox.className = 'xero-filter-checkbox';
         checkbox.title = 'Select all filtered items';
-        checkbox.addEventListener('change', function(e) {
-          e.stopPropagation();
+        checkbox.onchange = function() {
           selectAllFiltered(this.checked);
-        }, false);
+        };
         cellDiv.appendChild(checkbox);
       } else if (columnClass === 'x-grid3-td-colDate') {
         // Date column - add "Filter:" text
@@ -435,66 +374,21 @@
         cellDiv.style.textAlign = 'right';
         cellDiv.style.paddingRight = '10px';
         cellDiv.style.fontWeight = 'bold';
-      } else if (columnClass === 'x-grid3-td-colPayee') {
-        // Add filter input for Payee
+      } else if (columnClass === 'x-grid3-td-colPayee' || 
+                 columnClass === 'x-grid3-td-colReference' || 
+                 columnClass === 'x-grid3-td-colDescription') {
+        // Add filter input boxes
         const input = document.createElement('input');
         input.type = 'text';
         input.className = 'xero-filter-input';
         input.placeholder = 'Filter...';
-        input.dataset.column = 'payee';
-        input.value = filterState.payee;
-        
-        // Use event listeners instead of inline handlers to prevent event bubbling
-        input.addEventListener('input', function(e) {
-          e.stopPropagation();
-          filterState.payee = this.value;
+        input.dataset.column = columnClass;
+        input.onchange = function() {
           applyFilters();
-        }, false);
-        
-        input.addEventListener('click', function(e) {
-          e.stopPropagation();
-        }, false);
-        
-        cellDiv.appendChild(input);
-      } else if (columnClass === 'x-grid3-td-colReference') {
-        // Add filter input for Reference
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'xero-filter-input';
-        input.placeholder = 'Filter...';
-        input.dataset.column = 'reference';
-        input.value = filterState.reference;
-        
-        input.addEventListener('input', function(e) {
-          e.stopPropagation();
-          filterState.reference = this.value;
+        };
+        input.oninput = function() {
           applyFilters();
-        }, false);
-        
-        input.addEventListener('click', function(e) {
-          e.stopPropagation();
-        }, false);
-        
-        cellDiv.appendChild(input);
-      } else if (columnClass === 'x-grid3-td-colDescription') {
-        // Add filter input for Description
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'xero-filter-input';
-        input.placeholder = 'Filter...';
-        input.dataset.column = 'description';
-        input.value = filterState.description;
-        
-        input.addEventListener('input', function(e) {
-          e.stopPropagation();
-          filterState.description = this.value;
-          applyFilters();
-        }, false);
-        
-        input.addEventListener('click', function(e) {
-          e.stopPropagation();
-        }, false);
-        
+        };
         cellDiv.appendChild(input);
       }
       // For all other columns, leave empty
@@ -505,12 +399,7 @@
 
     // Insert filter row as the first row in thead
     thead.insertBefore(filterRow, headerRow);
-    XCCFLog('Filter row added successfully');
-    
-    // Apply filters if any exist
-    if (filterState.payee || filterState.reference || filterState.description) {
-      applyFilters();
-    }
+    XCCFLog('Filter row added');
   }
 
   // Apply filters to the table
@@ -518,11 +407,15 @@
     const tableBody = document.getElementById('ext-gen27');
     if (!tableBody) return;
 
-    // Get filter values from state
+    // Get filter values
     const filters = {};
-    if (filterState.payee) filters.payee = filterState.payee.toLowerCase().trim();
-    if (filterState.reference) filters.reference = filterState.reference.toLowerCase().trim();
-    if (filterState.description) filters.description = filterState.description.toLowerCase().trim();
+    document.querySelectorAll('.xero-filter-input').forEach(input => {
+      const column = input.dataset.column;
+      const value = input.value.toLowerCase().trim();
+      if (value) {
+        filters[column] = value;
+      }
+    });
 
     // Get all rows
     const rows = tableBody.querySelectorAll('.x-grid3-row');
@@ -534,13 +427,13 @@
       for (const [column, filterValue] of Object.entries(filters)) {
         let cellValue = '';
         
-        if (column === 'payee') {
+        if (column === 'x-grid3-td-colPayee') {
           const cell = row.querySelector('.x-grid3-td-colPayee .x-grid3-cell-inner');
           cellValue = cell ? cell.textContent.toLowerCase().trim() : '';
-        } else if (column === 'reference') {
+        } else if (column === 'x-grid3-td-colReference') {
           const cell = row.querySelector('.x-grid3-td-colReference .x-grid3-cell-inner');
           cellValue = cell ? cell.textContent.toLowerCase().trim() : '';
-        } else if (column === 'description') {
+        } else if (column === 'x-grid3-td-colDescription') {
           const cell = row.querySelector('.x-grid3-td-colDescription .x-grid3-cell-inner');
           cellValue = cell ? cell.textContent.toLowerCase().trim() : '';
         }
@@ -581,13 +474,8 @@
       if (row.style.display !== 'none') {
         const checkbox = row.querySelector('.x-grid3-row-checker');
         if (checkbox) {
-          // Check current state to avoid unnecessary clicks
-          const isChecked = row.classList.contains('x-grid3-row-selected');
-          if (checked && !isChecked) {
-            checkbox.click();
-          } else if (!checked && isChecked) {
-            checkbox.click();
-          }
+          // Simulate a click on the checkbox
+          checkbox.click();
         }
       }
     });
@@ -603,8 +491,10 @@
     setTimeout(init, 1000);
   }
 
-  function XCCFLog(text) {
-    console.log('Xero Cash Coding Filter: ' + text);
+  function XCCFLog(text){
+
+    console.log(`Xero Cash Coding Filter:` + text);
+
   }
 
 })();
