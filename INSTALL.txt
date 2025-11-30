@@ -1,0 +1,58 @@
+=====================================================
+XERO CASH CODING FILTER - QUICK INSTALLATION GUIDE
+=====================================================
+
+OPTION 1: TEMPORARY INSTALLATION (EASIEST - FOR TESTING)
+---------------------------------------------------------
+1. Open Firefox
+2. Type in the address bar: about:debugging
+3. Click "This Firefox" in the left sidebar
+4. Click "Load Temporary Add-on..." button
+5. Navigate to this folder and select: manifest.json
+6. Done! The extension will work until you close Firefox
+
+OPTION 2: PERMANENT INSTALLATION (DEVELOPER EDITION)
+-----------------------------------------------------
+1. Open Firefox Developer Edition or Nightly
+2. Type in the address bar: about:config
+3. Search for: xpinstall.signatures.required
+4. Set it to: false
+5. Open a new tab
+6. Drag and drop the file: xero_cash_coding_filter.xpi
+7. Click "Add" when prompted
+8. Done! The extension is permanently installed
+
+OPTION 3: SIGN WITH MOZILLA (REGULAR FIREFOX)
+----------------------------------------------
+1. Go to: https://addons.mozilla.org/developers/
+2. Create an account (or sign in)
+3. Click "Submit a New Add-on"
+4. Upload: xero_cash_coding_filter.zip
+5. Wait for Mozilla to sign it (usually automatic)
+6. Download the signed XPI
+7. Install in regular Firefox
+
+HOW TO USE
+----------
+1. Go to: https://go.xero.com/Bank/FastCoding.aspx
+2. You will see a "Load all" button next to "Show more"
+3. You will see a filter row at the top of the table
+4. Click "Load all" to load all transactions
+5. Type in the filter boxes to filter transactions
+6. Click the checkbox in the filter row to select all visible items
+
+FEATURES
+--------
+✓ Load all transactions automatically
+✓ Filter by Payee, Reference, or Description
+✓ Select all filtered items with one click
+✓ Real-time filtering as you type
+✓ Case-insensitive matching
+✓ AND logic (all filters must match)
+
+NEED HELP?
+----------
+Check the browser console (Ctrl+Shift+J) for debug messages.
+All messages start with "Xero Cash Coding Filter:"
+
+For detailed documentation, see README.md
