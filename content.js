@@ -856,6 +856,406 @@
     XCCFLog('=== SELECT ALL FILTERED END ===');
   }
 
+  // Add SaveAndReconcile button listener
+  function setupSaveAndReconcileListener() {
+    XCCFLog('Setting up SaveAndReconcile button listener...');
+    
+    // Try to find the button
+    const saveAndReconcileButton = document.getElementById('SaveAndReconcile');
+    
+    if (!saveAndReconcileButton) {
+      XCCFLog('SaveAndReconcile button not found, will retry...');
+      setTimeout(setupSaveAndReconcileListener, 2000);
+      return;
+    }
+    
+    XCCFLog('SaveAndReconcile button found!');
+    
+    // Add click listener
+    saveAndReconcileButton.addEventListener('click', function(e) {
+      XCCFLog('=== SAVE AND RECONCILE CLICKED ===');
+      
+      // Clear all filter inputs
+      const payeeInput = document.querySelector('.xero-filter-input[data-column="payee"]');
+      const referenceInput = document.querySelector('.xero-filter-input[data-column="reference"]');
+      const descriptionInput = document.querySelector('.xero-filter-input[data-column="description"]');
+      
+      if (payeeInput) {
+        XCCFLog('Clearing Payee filter (was: "' + payeeInput.value + '")');
+        payeeInput.value = '';
+      }
+      if (referenceInput) {
+        XCCFLog('Clearing Reference filter (was: "' + referenceInput.value + '")');
+        referenceInput.value = '';
+      }
+      if (descriptionInput) {
+        XCCFLog('Clearing Description filter (was: "' + descriptionInput.value + '")');
+        descriptionInput.value = '';
+      }
+      
+      // Reset filter state
+      XCCFLog('Resetting filter state object');
+      filterState.payee = '';
+      filterState.reference = '';
+      filterState.description = '';
+      
+      // Apply filters (which will show all rows since filters are empty)
+      XCCFLog('Applying filters (all rows should now be visible)');
+      applyFilters();
+      
+      XCCFLog('=== SAVE AND RECONCILE FILTER CLEAR COMPLETE ===');
+    }, true); // Use capture phase
+    
+    XCCFLog('SaveAndReconcile button listener attached successfully');
+  }
+
+  // Add detailed monitoring for row field updates
+  function setupRowUpdateMonitoring() {
+    XCCFLog('Setting up row update monitoring...');
+    
+    const tableBody = document.getElementById('ext-gen27');
+    if (!tableBody) {
+      XCCFLog('Table body not found for monitoring, will retry...');
+      setTimeout(setupRowUpdateMonitoring, 2000);
+      return;
+    }
+    
+    XCCFLog('Table body found, creating row update observer...');
+    
+    // Create observer for monitoring changes to row fields
+    const rowUpdateObserver = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        // Look for changes to specific columns
+        if (mutation.target.classList) {
+          const classList = Array.from(mutation.target.classList);
+          
+          // Check if this is a field we care about
+          const monitoredFields = [
+            'x-grid3-td-colAccount',
+            'x-grid3-td-colTaxRate', 
+            'x-grid3-td-colCompany',
+            'x-grid3-td-colProperty',
+            'x-grid3-td-colPayee'
+          ];
+          
+          const isMonitoredField = monitoredFields.some(field => classList.includes(field));
+          
+          if (isMonitoredField) {
+            const fieldType = classList.find(c => c.startsWith('x-grid3-td-col'))?.replace('x-grid3-td-col', '') || 'Unknown';
+            
+            XCCFLog('=== ROW FIELD UPDATE DETECTED ===');
+            XCCFLog('Field type: ' + fieldType);
+            XCCFLog('Mutation type: ' + mutation.type);
+            XCCFLog('Target: ' + mutation.target.tagName + '.' + mutation.target.className);
+            
+            if (mutation.type === 'characterData' || mutation.type === 'childList') {
+              const cellInner = mutation.target.querySelector('.x-grid3-cell-inner');
+              const newValue = cellInner ? cellInner.textContent : mutation.target.textContent;
+              XCCFLog('New value: "' + newValue + '"');
+              XCCFLog('Old value: "' + (mutation.oldValue || 'N/A') + '"');
+            }
+            
+            if (mutation.type === 'attributes') {
+              XCCFLog('Attribute changed: ' + mutation.attributeName);
+              XCCFLog('New attribute value: ' + mutation.target.getAttribute(mutation.attributeName));
+            }
+            
+            XCCFLog('Timestamp: ' + new Date().toISOString());
+            
+            // Track timing - how long until change completes
+            const startTime = Date.now();
+            const checkInterval = setInterval(() => {
+              const elapsed = Date.now() - startTime;
+              
+              // Check if element is still being modified
+              const isStable = !mutation.target.classList.contains('x-grid3-cell-dirty') &&
+                             !mutation.target.classList.contains('x-grid3-cell-editing');
+              
+              if (isStable) {
+                clearInterval(checkInterval);
+                XCCFLog(`${fieldType} field update completed in ${elapsed}ms`);
+                XCCFLog('=== ROW FIELD UPDATE COMPLETE ===');
+              } else if (elapsed > 5000) {
+                clearInterval(checkInterval);
+                XCCFLog(`${fieldType} field update timeout after ${elapsed}ms (still not stable)`);
+                XCCFLog('=== ROW FIELD UPDATE TIMEOUT ===');
+              }
+            }, 100);
+          }
+        }
+      });
+    });
+    
+    // Observe the table body with detailed settings
+    rowUpdateObserver.observe(tableBody, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeOldValue: true,
+      characterData: true,
+      characterDataOldValue: true
+    });
+    
+    XCCFLog('Row update monitoring observer attached');
+  }
+
+  // Enhanced checkbox selection with extensive debugging
+  function selectAllFilteredEnhanced(checked) {
+    XCCFLog('=== ENHANCED SELECT ALL FILTERED START ===');
+    XCCFLog('Timestamp: ' + new Date().toISOString());
+    XCCFLog('Checkbox state: ' + (checked ? 'CHECKED' : 'UNCHECKED'));
+    
+    const tableBody = document.getElementById('ext-gen27');
+    if (!tableBody) {
+      XCCFLog('ERROR: Table body not found!');
+      XCCFLog('=== ENHANCED SELECT ALL FILTERED FAILED ===');
+      return;
+    }
+    XCCFLog('Table body found: ' + tableBody.id);
+    
+    // Log the overall table structure
+    XCCFLog('Table body tag: ' + tableBody.tagName);
+    XCCFLog('Table body classes: ' + tableBody.className);
+    XCCFLog('Table body direct children: ' + tableBody.children.length);
+
+    const rows = tableBody.querySelectorAll('.x-grid3-row');
+    XCCFLog('Total rows found: ' + rows.length);
+    
+    // Sample the first row to understand structure
+    if (rows.length > 0) {
+      const firstRow = rows[0];
+      XCCFLog('=== FIRST ROW STRUCTURE ANALYSIS ===');
+      XCCFLog('Row tag: ' + firstRow.tagName);
+      XCCFLog('Row classes: ' + firstRow.className);
+      XCCFLog('Row direct children: ' + firstRow.children.length);
+      
+      // Log all direct children
+      Array.from(firstRow.children).forEach((child, idx) => {
+        XCCFLog(`  Child ${idx}: ${child.tagName}.${child.className}`);
+      });
+      
+      // Try to find checkbox using various methods
+      XCCFLog('=== CHECKBOX SEARCH IN FIRST ROW ===');
+      
+      // Method 1: .x-grid3-row-checker
+      const checker1 = firstRow.querySelector('.x-grid3-row-checker');
+      XCCFLog('Method 1 (.x-grid3-row-checker): ' + (checker1 ? 'FOUND - ' + checker1.tagName + '.' + checker1.className : 'NOT FOUND'));
+      
+      // Method 2: input[type="checkbox"]
+      const checker2 = firstRow.querySelector('input[type="checkbox"]');
+      XCCFLog('Method 2 (input[type="checkbox"]): ' + (checker2 ? 'FOUND - ' + checker2.tagName + '.' + checker2.className : 'NOT FOUND'));
+      
+      // Method 3: div with "checker" in class
+      const checker3 = firstRow.querySelector('div[class*="checker"]');
+      XCCFLog('Method 3 (div[class*="checker"]): ' + (checker3 ? 'FOUND - ' + checker3.tagName + '.' + checker3.className : 'NOT FOUND'));
+      
+      // Method 4: td.x-grid3-td-checker div
+      const checker4 = firstRow.querySelector('td.x-grid3-td-checker div');
+      XCCFLog('Method 4 (td.x-grid3-td-checker div): ' + (checker4 ? 'FOUND - ' + checker4.tagName + '.' + checker4.className : 'NOT FOUND'));
+      
+      // Method 5: td.x-grid3-td-checker
+      const checker5 = firstRow.querySelector('td.x-grid3-td-checker');
+      XCCFLog('Method 5 (td.x-grid3-td-checker): ' + (checker5 ? 'FOUND - ' + checker5.tagName + '.' + checker5.className : 'NOT FOUND'));
+      if (checker5) {
+        XCCFLog('  checker5 innerHTML: ' + checker5.innerHTML.substring(0, 200));
+      }
+      
+      // Method 6: All td elements
+      const allTds = firstRow.querySelectorAll('td');
+      XCCFLog('Method 6 (All td elements): ' + allTds.length + ' found');
+      allTds.forEach((td, idx) => {
+        XCCFLog(`  td ${idx}: ${td.className}`);
+        if (idx === 0) { // First td is likely the checkbox column
+          XCCFLog(`  First td innerHTML: ${td.innerHTML.substring(0, 200)}`);
+        }
+      });
+      
+      XCCFLog('=== END CHECKBOX SEARCH ===');
+    }
+    
+    let visibleCount = 0;
+    let hiddenCount = 0;
+    let clickedCount = 0;
+    let checkboxNotFoundCount = 0;
+    let alreadyInCorrectState = 0;
+    let clickSuccessCount = 0;
+    let clickFailCount = 0;
+    
+    rows.forEach((row, index) => {
+      // Only check/uncheck visible rows
+      const isVisible = row.style.display !== 'none';
+      
+      if (!isVisible) {
+        hiddenCount++;
+        return; // Skip hidden rows
+      }
+      
+      visibleCount++;
+      
+      // Only log details for first 3 visible rows to avoid log spam
+      const shouldLog = visibleCount <= 3;
+      
+      if (shouldLog) {
+        XCCFLog(`Row ${index} (visible ${visibleCount}): VISIBLE`);
+      }
+      
+      // Try multiple methods to find the checkbox
+      let checkbox = null;
+      let checkboxMethod = null;
+      
+      // Try all methods in order
+      checkbox = row.querySelector('.x-grid3-row-checker');
+      if (checkbox) checkboxMethod = '.x-grid3-row-checker';
+      
+      if (!checkbox) {
+        checkbox = row.querySelector('input[type="checkbox"]');
+        if (checkbox) checkboxMethod = 'input[type="checkbox"]';
+      }
+      
+      if (!checkbox) {
+        checkbox = row.querySelector('div[class*="checker"]');
+        if (checkbox) checkboxMethod = 'div[class*="checker"]';
+      }
+      
+      if (!checkbox) {
+        checkbox = row.querySelector('td.x-grid3-td-checker div');
+        if (checkbox) checkboxMethod = 'td.x-grid3-td-checker div';
+      }
+      
+      if (!checkbox) {
+        // Try clicking the first td element directly
+        checkbox = row.querySelector('td.x-grid3-td-checker');
+        if (checkbox) checkboxMethod = 'td.x-grid3-td-checker (fallback)';
+      }
+      
+      if (!checkbox) {
+        // Last resort: try to click the row itself
+        checkbox = row;
+        checkboxMethod = 'row itself (last resort)';
+      }
+      
+      if (!checkbox) {
+        checkboxNotFoundCount++;
+        if (shouldLog) {
+          XCCFLog(`Row ${index}: ERROR - No clickable element found!`);
+          XCCFLog(`Row ${index}: Row HTML sample: ` + row.innerHTML.substring(0, 300));
+        }
+        return;
+      }
+      
+      if (shouldLog) {
+        XCCFLog(`Row ${index}: Checkbox found via method: ${checkboxMethod}`);
+        XCCFLog(`Row ${index}: Checkbox element: ${checkbox.tagName}.${checkbox.className}`);
+      }
+      
+      // Check current state
+      const isChecked = row.classList.contains('x-grid3-row-selected');
+      if (shouldLog) {
+        XCCFLog(`Row ${index}: Current state: ${isChecked ? 'SELECTED' : 'NOT SELECTED'}`);
+        XCCFLog(`Row ${index}: Desired state: ${checked ? 'SELECTED' : 'NOT SELECTED'}`);
+      }
+      
+      // Only click if state needs to change
+      const needsClick = (checked && !isChecked) || (!checked && isChecked);
+      
+      if (needsClick) {
+        clickedCount++;
+        
+        if (shouldLog) {
+          XCCFLog(`Row ${index}: CLICKING to ${checked ? 'SELECT' : 'DESELECT'}`);
+        }
+        
+        let clickWorked = false;
+        
+        // Try multiple click methods
+        try {
+          // Method 1: Direct click
+          checkbox.click();
+          if (shouldLog) {
+            XCCFLog(`Row ${index}: Direct click() executed`);
+          }
+          
+          // Check if it worked after a tiny delay
+          setTimeout(() => {
+            const newState = row.classList.contains('x-grid3-row-selected');
+            const expectedState = checked;
+            if (newState === expectedState) {
+              clickSuccessCount++;
+              if (shouldLog) {
+                XCCFLog(`Row ${index}: Click SUCCESS - state is now correct`);
+              }
+            } else {
+              clickFailCount++;
+              if (shouldLog) {
+                XCCFLog(`Row ${index}: Click FAILED - state is still wrong`);
+              }
+            }
+          }, 100);
+          
+        } catch (error) {
+          if (shouldLog) {
+            XCCFLog(`Row ${index}: ERROR clicking - ${error.message}`);
+          }
+          clickFailCount++;
+        }
+        
+        // Method 2: Dispatch MouseEvent (as backup)
+        try {
+          const mouseDownEvent = new MouseEvent('mousedown', {
+            view: window,
+            bubbles: true,
+            cancelable: true
+          });
+          const mouseUpEvent = new MouseEvent('mouseup', {
+            view: window,
+            bubbles: true,
+            cancelable: true
+          });
+          const clickEvent = new MouseEvent('click', {
+            view: window,
+            bubbles: true,
+            cancelable: true
+          });
+          
+          checkbox.dispatchEvent(mouseDownEvent);
+          checkbox.dispatchEvent(mouseUpEvent);
+          checkbox.dispatchEvent(clickEvent);
+          
+          if (shouldLog) {
+            XCCFLog(`Row ${index}: MouseEvents dispatched`);
+          }
+        } catch (error) {
+          if (shouldLog) {
+            XCCFLog(`Row ${index}: ERROR dispatching MouseEvents - ${error.message}`);
+          }
+        }
+        
+      } else {
+        alreadyInCorrectState++;
+        if (shouldLog) {
+          XCCFLog(`Row ${index}: Already in correct state, skipping`);
+        }
+      }
+    });
+
+    XCCFLog('=== ENHANCED SELECT ALL FILTERED SUMMARY ===');
+    XCCFLog(`Total rows: ${rows.length}`);
+    XCCFLog(`Visible rows: ${visibleCount}`);
+    XCCFLog(`Hidden rows: ${hiddenCount}`);
+    XCCFLog(`Checkboxes not found: ${checkboxNotFoundCount}`);
+    XCCFLog(`Clicked: ${clickedCount}`);
+    XCCFLog(`Already in correct state: ${alreadyInCorrectState}`);
+    XCCFLog(`Click successes (verified): ${clickSuccessCount}`);
+    XCCFLog(`Click failures (verified): ${clickFailCount}`);
+    XCCFLog('Timestamp: ' + new Date().toISOString());
+    XCCFLog('=== ENHANCED SELECT ALL FILTERED END ===');
+  }
+
+  // Override the original selectAllFiltered function
+  function selectAllFiltered(checked) {
+    selectAllFilteredEnhanced(checked);
+  }
+
   // Initialize when ready
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
@@ -863,6 +1263,12 @@
     // DOM is already ready
     setTimeout(init, 1000);
   }
+  
+  // Setup additional listeners after initial load
+  setTimeout(() => {
+    setupSaveAndReconcileListener();
+    setupRowUpdateMonitoring();
+  }, 3000);
 
   function XCCFLog(text) {
     console.log('Xero Cash Coding Filter: ' + text);
