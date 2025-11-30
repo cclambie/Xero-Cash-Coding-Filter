@@ -74,14 +74,23 @@
   function addLoadAllButton() {
     XCCFLog('addLoadAllButton');
     const showMoreButton = document.querySelector('span.text[data-automationid="Show more-button"]');
-    if (!showMoreButton) return;
+    if (!showMoreButton) {
+      XCCFLog('addLoadAllButton: Show more button not found');
+      return;
+    }
 
     // Check if button already exists
-    if (document.getElementById('xero-filter-load-all-btn')) return;
+    if (document.getElementById('xero-filter-load-all-btn')) {
+      XCCFLog('addLoadAllButton: Load all button already exists');
+      return;
+    }
 
     // Find the parent container
     const showMoreContainer = showMoreButton.closest('.button');
-    if (!showMoreContainer) return;
+    if (!showMoreContainer) {
+      XCCFLog('addLoadAllButton: Show more container not found');
+      return;
+    }
 
     // Create the "Load all" button by cloning the "Show more" button structure
     const loadAllContainer = showMoreContainer.cloneNode(true);
@@ -92,19 +101,39 @@
     const span = loadAllContainer.querySelector('span.text');
     
     if (link && span) {
-      link.onclick = function(e) {
+      // Remove href to prevent any default navigation
+      link.removeAttribute('href');
+      link.setAttribute('href', 'javascript:void(0);');
+      
+      // Use addEventListener instead of onclick for better event handling
+      link.addEventListener('click', function(e) {
+        XCCFLog('Load all button clicked!');
         e.preventDefault();
         e.stopPropagation();
         loadAllRows();
         return false;
-      };
+      }, true); // Use capture phase to ensure our handler runs first
+      
+      // Also add a click listener to the span for redundancy
+      span.addEventListener('click', function(e) {
+        XCCFLog('Load all button span clicked!');
+        e.preventDefault();
+        e.stopPropagation();
+        loadAllRows();
+        return false;
+      }, true);
+      
       span.textContent = 'Load all';
       span.setAttribute('data-automationid', 'Load all-button');
+      
+      XCCFLog('Load all button event listeners attached');
+    } else {
+      XCCFLog('addLoadAllButton: Link or span not found in cloned button');
     }
 
     // Insert after the "Show more" button
     showMoreContainer.parentNode.insertBefore(loadAllContainer, showMoreContainer.nextSibling);
-    XCCFLog('Load all button added');
+    XCCFLog('Load all button added to DOM');
   }
 
   // Parse the "Displaying X of Y" text
