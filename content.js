@@ -604,11 +604,91 @@
         }, false);
         cellDiv.appendChild(checkbox);
       } else if (columnClass === 'x-grid3-td-colDate') {
-        // Date column - add "Filter:" text
-        cellDiv.textContent = 'Filter:';
-        cellDiv.style.textAlign = 'right';
+        // Date column - add "Filter:" text and "Clear" button
+        cellDiv.style.display = 'flex';
+        cellDiv.style.alignItems = 'center';
+        cellDiv.style.justifyContent = 'flex-end';
+        cellDiv.style.gap = '8px';
         cellDiv.style.paddingRight = '10px';
-        cellDiv.style.fontWeight = 'bold';
+        
+        const filterLabel = document.createElement('span');
+        filterLabel.textContent = 'Filter:';
+        filterLabel.style.fontWeight = 'bold';
+        
+        const clearButton = document.createElement('button');
+        clearButton.textContent = 'Clear';
+        clearButton.id = 'xero-filter-clear-btn';
+        clearButton.className = 'xero-filter-clear-button';
+        clearButton.style.cssText = `
+          padding: 2px 8px;
+          font-size: 11px;
+          cursor: pointer;
+          background-color: #f0f0f0;
+          border: 1px solid #ccc;
+          border-radius: 3px;
+          font-weight: normal;
+        `;
+        
+        // Hover effects
+        clearButton.addEventListener('mouseenter', function() {
+          this.style.backgroundColor = '#e0e0e0';
+        }, false);
+        
+        clearButton.addEventListener('mouseleave', function() {
+          this.style.backgroundColor = '#f0f0f0';
+        }, false);
+        
+        // Click handler to clear all filters
+        clearButton.addEventListener('click', function(e) {
+          e.stopPropagation();
+          e.preventDefault();
+          
+          XCCFLog('=== CLEAR BUTTON CLICKED ===');
+          
+          // Clear all text input filters
+          const payeeInput = document.querySelector('.xero-filter-input[data-column="payee"]');
+          const referenceInput = document.querySelector('.xero-filter-input[data-column="reference"]');
+          const descriptionInput = document.querySelector('.xero-filter-input[data-column="description"]');
+          const accountHasValueCheckbox = document.getElementById('xero-filter-account-has-value');
+          const selectAllCheckbox = document.getElementById('xero-filter-select-all');
+          
+          if (payeeInput) {
+            XCCFLog('Clearing Payee filter (was: "' + payeeInput.value + '")');
+            payeeInput.value = '';
+          }
+          if (referenceInput) {
+            XCCFLog('Clearing Reference filter (was: "' + referenceInput.value + '")');
+            referenceInput.value = '';
+          }
+          if (descriptionInput) {
+            XCCFLog('Clearing Description filter (was: "' + descriptionInput.value + '")');
+            descriptionInput.value = '';
+          }
+          if (accountHasValueCheckbox) {
+            XCCFLog('Clearing Account "Has value" filter (was: ' + accountHasValueCheckbox.checked + ')');
+            accountHasValueCheckbox.checked = false;
+          }
+          if (selectAllCheckbox) {
+            XCCFLog('Unchecking "Select all filtered" checkbox');
+            selectAllCheckbox.checked = false;
+          }
+          
+          // Reset filter state
+          XCCFLog('Resetting filter state object');
+          filterState.payee = '';
+          filterState.reference = '';
+          filterState.description = '';
+          filterState.accountHasValue = false;
+          
+          // Apply filters (which will show all rows since filters are empty)
+          XCCFLog('Applying filters (all rows should now be visible)');
+          applyFilters();
+          
+          XCCFLog('=== CLEAR BUTTON COMPLETE ===');
+        }, false);
+        
+        cellDiv.appendChild(filterLabel);
+        cellDiv.appendChild(clearButton);
       } else if (columnClass === 'x-grid3-td-colPayee') {
         // Add filter input for Payee
         const input = document.createElement('input');
