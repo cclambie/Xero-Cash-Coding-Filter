@@ -9,7 +9,8 @@
   const filterState = {
     payee: '',
     reference: '',
-    description: ''
+    description: '',
+    accountHasValue: false
   };
 
   let mutationObserver = null;
@@ -74,7 +75,7 @@
       }
       
       // Re-apply filters if rows were modified and we have active filters
-      if (rowsModified && (filterState.payee || filterState.reference || filterState.description)) {
+      if (rowsModified && (filterState.payee || filterState.reference || filterState.description || filterState.accountHasValue)) {
         XCCFLog('Table body modified, re-applying filters...');
         
         // Debounce filter reapplication to avoid excessive calls
@@ -669,6 +670,39 @@
         }, false);
         
         cellDiv.appendChild(input);
+      } else if (columnClass === 'x-grid3-td-colAccount') {
+        // Add "Has value" checkbox for Account
+        const checkboxContainer = document.createElement('div');
+        checkboxContainer.style.cssText = 'display: flex; align-items: center; gap: 5px;';
+        
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.id = 'xero-filter-account-has-value';
+        checkbox.className = 'xero-filter-checkbox';
+        checkbox.checked = filterState.accountHasValue;
+        
+        checkbox.addEventListener('change', function(e) {
+          e.stopPropagation();
+          filterState.accountHasValue = this.checked;
+          XCCFLog('Account "Has value" filter: ' + (this.checked ? 'ENABLED' : 'DISABLED'));
+          applyFilters();
+        }, false);
+        
+        checkbox.addEventListener('click', function(e) {
+          e.stopPropagation();
+        }, false);
+        
+        const label = document.createElement('label');
+        label.htmlFor = 'xero-filter-account-has-value';
+        label.textContent = 'Has value';
+        label.style.cssText = 'cursor: pointer; font-size: 11px; white-space: nowrap;';
+        label.addEventListener('click', function(e) {
+          e.stopPropagation();
+        }, false);
+        
+        checkboxContainer.appendChild(checkbox);
+        checkboxContainer.appendChild(label);
+        cellDiv.appendChild(checkboxContainer);
       }
       // For all other columns, leave empty
 
@@ -681,7 +715,7 @@
     XCCFLog('Filter row added successfully');
     
     // Apply filters if any exist
-    if (filterState.payee || filterState.reference || filterState.description) {
+    if (filterState.payee || filterState.reference || filterState.description || filterState.accountHasValue) {
       applyFilters();
     }
   }
@@ -699,6 +733,9 @@
 
     // Get all rows
     const rows = tableBody.querySelectorAll('.x-grid3-row');
+    
+    let accountHasValueFilteredCount = 0;
+    let totalVisibleBeforeAccountFilter = 0;
     
     rows.forEach(row => {
       let visible = true;
@@ -724,6 +761,20 @@
           break;
         }
       }
+      
+      // If still visible after text filters, check Account "Has value" filter
+      if (visible && filterState.accountHasValue) {
+        totalVisibleBeforeAccountFilter++;
+        
+        const accountCell = row.querySelector('.x-grid3-td-colAccount .x-grid3-cell-inner');
+        const accountValue = accountCell ? accountCell.textContent.trim() : '';
+        
+        // Only show rows that have a value in the Account column
+        if (!accountValue || accountValue === '') {
+          visible = false;
+          accountHasValueFilteredCount++;
+        }
+      }
 
       // Show or hide the row
       if (visible) {
@@ -739,7 +790,12 @@
       selectAllCheckbox.checked = false;
     }
 
-    XCCFLog('Filters applied');
+    // Log filter results
+    let logMessage = 'Filters applied';
+    if (filterState.accountHasValue) {
+      logMessage += ` - Account "Has value" filter: ${accountHasValueFilteredCount} rows filtered out of ${totalVisibleBeforeAccountFilter} visible rows`;
+    }
+    XCCFLog(logMessage);
   }
 
   // Select all filtered items
@@ -879,6 +935,7 @@
       const payeeInput = document.querySelector('.xero-filter-input[data-column="payee"]');
       const referenceInput = document.querySelector('.xero-filter-input[data-column="reference"]');
       const descriptionInput = document.querySelector('.xero-filter-input[data-column="description"]');
+      const accountHasValueCheckbox = document.getElementById('xero-filter-account-has-value');
       
       if (payeeInput) {
         XCCFLog('Clearing Payee filter (was: "' + payeeInput.value + '")');
@@ -892,12 +949,17 @@
         XCCFLog('Clearing Description filter (was: "' + descriptionInput.value + '")');
         descriptionInput.value = '';
       }
+      if (accountHasValueCheckbox) {
+        XCCFLog('Clearing Account "Has value" filter (was: ' + accountHasValueCheckbox.checked + ')');
+        accountHasValueCheckbox.checked = false;
+      }
       
       // Reset filter state
       XCCFLog('Resetting filter state object');
       filterState.payee = '';
       filterState.reference = '';
       filterState.description = '';
+      filterState.accountHasValue = false;
       
       // Apply filters (which will show all rows since filters are empty)
       XCCFLog('Applying filters (all rows should now be visible)');
