@@ -36,6 +36,8 @@
   // Setup MutationObserver to watch for table changes
   function setupMutationObserver() {
     const tableHeader = document.getElementById('ext-gen26');
+    const tableBody = document.getElementById('ext-gen27');
+    
     if (!tableHeader) {
       console.log('Xero Cash Coding Filter: Cannot setup observer - table header not found');
       return;
@@ -45,6 +47,8 @@
     if (mutationObserver) {
       mutationObserver.disconnect();
     }
+
+    let filterReapplyTimeout = null;
 
     // Create new observer
     mutationObserver = new MutationObserver((mutations) => {
@@ -58,6 +62,31 @@
           addFilterRow();
         }, 100);
       }
+      
+      // Check if table body rows were modified
+      let rowsModified = false;
+      for (const mutation of mutations) {
+        if (mutation.target.id === 'ext-gen27' || 
+            (mutation.target.closest && mutation.target.closest('#ext-gen27'))) {
+          rowsModified = true;
+          break;
+        }
+      }
+      
+      // Re-apply filters if rows were modified and we have active filters
+      if (rowsModified && (filterState.payee || filterState.reference || filterState.description)) {
+        XCCFLog('Table body modified, re-applying filters...');
+        
+        // Debounce filter reapplication to avoid excessive calls
+        if (filterReapplyTimeout) {
+          clearTimeout(filterReapplyTimeout);
+        }
+        
+        filterReapplyTimeout = setTimeout(() => {
+          applyFilters();
+          XCCFLog('Filters re-applied after table modification');
+        }, 200);
+      }
     });
 
     // Start observing the table header for changes
@@ -66,6 +95,18 @@
       subtree: true,
       attributes: false
     });
+    
+    // Also observe table body if it exists
+    if (tableBody) {
+      mutationObserver.observe(tableBody, {
+        childList: true,
+        subtree: true,
+        attributes: false
+      });
+      XCCFLog('MutationObserver watching both header and body');
+    } else {
+      XCCFLog('MutationObserver watching header only');
+    }
 
     XCCFLog('MutationObserver setup complete');
   }
@@ -330,36 +371,139 @@
             }
 
             // Find and click the "Show more" button
+            XCCFLog('=== SHOW MORE CLICK START ===');
             const showMoreButton = document.querySelector('span.text[data-automationid="Show more-button"]');
             if (!showMoreButton) {
-              console.error('Xero Cash Coding Filter: Show more button not found');
+              XCCFLog('ERROR: Show more button span not found');
               updateLoadAllButtonText('Load all');
               alert('Error: Show more button not found. Please try again.');
               return;
             }
+            XCCFLog('Show more button span found: ' + showMoreButton.textContent);
 
             const link = showMoreButton.closest('a');
             if (!link) {
-              console.error('Xero Cash Coding Filter: Show more link not found');
+              XCCFLog('ERROR: Show more link not found');
               updateLoadAllButtonText('Load all');
               alert('Error: Show more link not found. Please try again.');
               return;
             }
+            XCCFLog('Show more link found');
 
             // Check if button is disabled
             const buttonContainer = link.closest('.button');
-            if (buttonContainer && buttonContainer.classList.contains('disabled')) {
-              console.log('Xero Cash Coding Filter: Show more button is disabled, waiting...');
-              await new Promise(resolve => setTimeout(resolve, 1000));
-              continue;
+            if (!buttonContainer) {
+              XCCFLog('WARNING: Button container not found');
+            } else {
+              XCCFLog('Button container found, classes: ' + buttonContainer.className);
+              if (buttonContainer.classList.contains('disabled')) {
+                XCCFLog('Show more button is DISABLED, waiting...');
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                continue;
+              }
             }
 
             // Record current count before clicking
             const currentCount = counts.current;
-            console.log(`Xero Cash Coding Filter: Clicking Show more (currently at ${currentCount} of ${counts.total})`);
+            XCCFLog(`Attempting to click Show more (currently at ${currentCount} of ${counts.total})`);
 
-            // Click the button
-            link.click();
+            // Try multiple click methods
+            let clickSuccess = false;
+            
+            // Method 1: Direct click on link
+            try {
+              XCCFLog('Method 1: Trying link.click()');
+              link.click();
+              clickSuccess = true;
+              XCCFLog('Method 1: link.click() executed');
+            } catch (error) {
+              XCCFLog('Method 1 ERROR: ' + error.message);
+            }
+            
+            // Method 2: Direct click on span
+            try {
+              XCCFLog('Method 2: Trying showMoreButton.click()');
+              showMoreButton.click();
+              clickSuccess = true;
+              XCCFLog('Method 2: showMoreButton.click() executed');
+            } catch (error) {
+              XCCFLog('Method 2 ERROR: ' + error.message);
+            }
+            
+            // Method 3: Dispatch MouseEvent on link
+            try {
+              XCCFLog('Method 3: Dispatching MouseEvent on link');
+              const mouseDownEvent = new MouseEvent('mousedown', {
+                view: window,
+                bubbles: true,
+                cancelable: true
+              });
+              const mouseUpEvent = new MouseEvent('mouseup', {
+                view: window,
+                bubbles: true,
+                cancelable: true
+              });
+              const clickEvent = new MouseEvent('click', {
+                view: window,
+                bubbles: true,
+                cancelable: true
+              });
+              link.dispatchEvent(mouseDownEvent);
+              link.dispatchEvent(mouseUpEvent);
+              link.dispatchEvent(clickEvent);
+              clickSuccess = true;
+              XCCFLog('Method 3: MouseEvents dispatched on link');
+            } catch (error) {
+              XCCFLog('Method 3 ERROR: ' + error.message);
+            }
+            
+            // Method 4: Dispatch MouseEvent on span
+            try {
+              XCCFLog('Method 4: Dispatching MouseEvent on span');
+              const mouseDownEvent = new MouseEvent('mousedown', {
+                view: window,
+                bubbles: true,
+                cancelable: true
+              });
+              const mouseUpEvent = new MouseEvent('mouseup', {
+                view: window,
+                bubbles: true,
+                cancelable: true
+              });
+              const clickEvent = new MouseEvent('click', {
+                view: window,
+                bubbles: true,
+                cancelable: true
+              });
+              showMoreButton.dispatchEvent(mouseDownEvent);
+              showMoreButton.dispatchEvent(mouseUpEvent);
+              showMoreButton.dispatchEvent(clickEvent);
+              clickSuccess = true;
+              XCCFLog('Method 4: MouseEvents dispatched on span');
+            } catch (error) {
+              XCCFLog('Method 4 ERROR: ' + error.message);
+            }
+            
+            // Method 5: Click on button container
+            if (buttonContainer) {
+              try {
+                XCCFLog('Method 5: Trying buttonContainer.click()');
+                buttonContainer.click();
+                clickSuccess = true;
+                XCCFLog('Method 5: buttonContainer.click() executed');
+              } catch (error) {
+                XCCFLog('Method 5 ERROR: ' + error.message);
+              }
+            }
+            
+            if (!clickSuccess) {
+              XCCFLog('ERROR: All click methods failed!');
+              updateLoadAllButtonText('Load all');
+              alert('Error: Could not click Show more button. Please try again.');
+              return;
+            }
+            
+            XCCFLog('=== SHOW MORE CLICK END ===');
 
             // Wait for rows to load
             try {
@@ -600,28 +744,116 @@
 
   // Select all filtered items
   function selectAllFiltered(checked) {
+    XCCFLog('=== SELECT ALL FILTERED START ===');
+    XCCFLog('Checkbox state: ' + (checked ? 'CHECKED' : 'UNCHECKED'));
+    
     const tableBody = document.getElementById('ext-gen27');
-    if (!tableBody) return;
+    if (!tableBody) {
+      XCCFLog('ERROR: Table body not found!');
+      return;
+    }
+    XCCFLog('Table body found: ' + tableBody.id);
 
     const rows = tableBody.querySelectorAll('.x-grid3-row');
+    XCCFLog('Total rows found: ' + rows.length);
     
-    rows.forEach(row => {
+    let visibleCount = 0;
+    let hiddenCount = 0;
+    let clickedCount = 0;
+    let alreadyInCorrectState = 0;
+    
+    rows.forEach((row, index) => {
       // Only check/uncheck visible rows
-      if (row.style.display !== 'none') {
-        const checkbox = row.querySelector('.x-grid3-row-checker');
-        if (checkbox) {
-          // Check current state to avoid unnecessary clicks
-          const isChecked = row.classList.contains('x-grid3-row-selected');
-          if (checked && !isChecked) {
-            checkbox.click();
-          } else if (!checked && isChecked) {
-            checkbox.click();
-          }
+      const isVisible = row.style.display !== 'none';
+      
+      if (!isVisible) {
+        hiddenCount++;
+        return; // Skip hidden rows
+      }
+      
+      visibleCount++;
+      XCCFLog(`Row ${index}: VISIBLE`);
+      
+      // Try multiple methods to find the checkbox
+      let checkbox = row.querySelector('.x-grid3-row-checker');
+      if (!checkbox) {
+        // Try alternative selectors
+        checkbox = row.querySelector('div[class*="checker"]');
+      }
+      if (!checkbox) {
+        checkbox = row.querySelector('td.x-grid3-td-checker div');
+      }
+      
+      if (!checkbox) {
+        XCCFLog(`Row ${index}: ERROR - Checkbox not found!`);
+        XCCFLog(`Row ${index}: Row HTML: ` + row.innerHTML.substring(0, 200));
+        return;
+      }
+      
+      XCCFLog(`Row ${index}: Checkbox found - ${checkbox.className}`);
+      
+      // Check current state
+      const isChecked = row.classList.contains('x-grid3-row-selected');
+      XCCFLog(`Row ${index}: Current state: ${isChecked ? 'SELECTED' : 'NOT SELECTED'}`);
+      XCCFLog(`Row ${index}: Desired state: ${checked ? 'SELECTED' : 'NOT SELECTED'}`);
+      
+      // Only click if state needs to change
+      if (checked && !isChecked) {
+        XCCFLog(`Row ${index}: CLICKING to SELECT`);
+        
+        // Try multiple click methods
+        try {
+          // Method 1: Direct click
+          checkbox.click();
+          XCCFLog(`Row ${index}: Direct click executed`);
+          
+          // Method 2: Dispatch MouseEvent (as backup)
+          const clickEvent = new MouseEvent('click', {
+            view: window,
+            bubbles: true,
+            cancelable: true
+          });
+          checkbox.dispatchEvent(clickEvent);
+          XCCFLog(`Row ${index}: MouseEvent dispatched`);
+          
+          clickedCount++;
+        } catch (error) {
+          XCCFLog(`Row ${index}: ERROR clicking - ${error.message}`);
         }
+      } else if (!checked && isChecked) {
+        XCCFLog(`Row ${index}: CLICKING to DESELECT`);
+        
+        try {
+          // Method 1: Direct click
+          checkbox.click();
+          XCCFLog(`Row ${index}: Direct click executed`);
+          
+          // Method 2: Dispatch MouseEvent (as backup)
+          const clickEvent = new MouseEvent('click', {
+            view: window,
+            bubbles: true,
+            cancelable: true
+          });
+          checkbox.dispatchEvent(clickEvent);
+          XCCFLog(`Row ${index}: MouseEvent dispatched`);
+          
+          clickedCount++;
+        } catch (error) {
+          XCCFLog(`Row ${index}: ERROR clicking - ${error.message}`);
+        }
+      } else {
+        XCCFLog(`Row ${index}: Already in correct state, skipping`);
+        alreadyInCorrectState++;
       }
     });
 
-    console.log(`Xero Cash Coding Filter: ${checked ? 'Selected' : 'Deselected'} all filtered items`);
+    XCCFLog('=== SELECT ALL FILTERED SUMMARY ===');
+    XCCFLog(`Total rows: ${rows.length}`);
+    XCCFLog(`Visible rows: ${visibleCount}`);
+    XCCFLog(`Hidden rows: ${hiddenCount}`);
+    XCCFLog(`Clicked: ${clickedCount}`);
+    XCCFLog(`Already in correct state: ${alreadyInCorrectState}`);
+    XCCFLog('=== SELECT ALL FILTERED END ===');
   }
 
   // Initialize when ready
