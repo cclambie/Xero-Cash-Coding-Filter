@@ -180,23 +180,137 @@
 
   // Parse the "Displaying X of Y" text
   function getDisplayCounts() {
-    const totalSpan = document.querySelector('span.total');
-    if (!totalSpan) {
-      console.log('Xero Cash Coding Filter: Total span not found');
-      return null;
-    }
-
-    const text = totalSpan.textContent;
-    const match = text.match(/Displaying (\d+) of (\d+)/);
+    XCCFLog('getDisplayCounts - Starting search...');
     
-    if (match) {
-      return {
-        current: parseInt(match[1]),
-        total: parseInt(match[2])
-      };
+    // Strategy 1: Try the direct span.total selector
+    console.log('Xero Cash Coding Filter: [Strategy 1] Looking for span.total...');
+    const totalSpans = document.querySelectorAll('span.total');
+    console.log(`Xero Cash Coding Filter: Found ${totalSpans.length} span.total elements`);
+    
+    for (let i = 0; i < totalSpans.length; i++) {
+      const span = totalSpans[i];
+      const text = span.textContent.trim();
+      console.log(`Xero Cash Coding Filter: span.total[${i}] text: "${text}"`);
+      console.log(`Xero Cash Coding Filter: span.total[${i}] display: ${window.getComputedStyle(span).display}`);
+      console.log(`Xero Cash Coding Filter: span.total[${i}] visibility: ${window.getComputedStyle(span).visibility}`);
+      
+      // Check if this element is visible and has the right content
+      const style = window.getComputedStyle(span);
+      if (style.display !== 'none' && style.visibility !== 'hidden') {
+        const match = text.match(/Displaying (\d+) of (\d+)/);
+        if (match) {
+          console.log(`Xero Cash Coding Filter: [Strategy 1 SUCCESS] Found display counts: ${match[1]} of ${match[2]}`);
+          return {
+            current: parseInt(match[1]),
+            total: parseInt(match[2])
+          };
+        }
+      }
     }
     
-    XCCFLog('Could not parse display text: ' + text);
+    // Strategy 2: Search in the action bar area
+    console.log('Xero Cash Coding Filter: [Strategy 2] Looking in action-bar...');
+    const actionBar = document.querySelector('.action-bar');
+    if (actionBar) {
+      const allSpans = actionBar.querySelectorAll('span');
+      console.log(`Xero Cash Coding Filter: Found ${allSpans.length} spans in action-bar`);
+      
+      for (let i = 0; i < allSpans.length; i++) {
+        const span = allSpans[i];
+        const text = span.textContent.trim();
+        if (text.includes('Displaying')) {
+          console.log(`Xero Cash Coding Filter: action-bar span[${i}] text: "${text}"`);
+          const match = text.match(/Displaying (\d+) of (\d+)/);
+          if (match) {
+            console.log(`Xero Cash Coding Filter: [Strategy 2 SUCCESS] Found display counts: ${match[1]} of ${match[2]}`);
+            return {
+              current: parseInt(match[1]),
+              total: parseInt(match[2])
+            };
+          }
+        }
+      }
+    } else {
+      console.log('Xero Cash Coding Filter: action-bar not found');
+    }
+    
+    // Strategy 3: Search near the "Show more" button
+    console.log('Xero Cash Coding Filter: [Strategy 3] Looking near Show more button...');
+    const showMoreButton = document.querySelector('span.text[data-automationid="Show more-button"]');
+    if (showMoreButton) {
+      const parent = showMoreButton.closest('.action-bar');
+      if (parent) {
+        const allElements = parent.querySelectorAll('*');
+        console.log(`Xero Cash Coding Filter: Found ${allElements.length} elements near Show more button`);
+        
+        for (let i = 0; i < allElements.length; i++) {
+          const el = allElements[i];
+          const text = el.textContent.trim();
+          if (text.match(/^Displaying \d+ of \d+$/)) {
+            console.log(`Xero Cash Coding Filter: Near button element[${i}] (${el.tagName}.${el.className}) text: "${text}"`);
+            const match = text.match(/Displaying (\d+) of (\d+)/);
+            if (match) {
+              console.log(`Xero Cash Coding Filter: [Strategy 3 SUCCESS] Found display counts: ${match[1]} of ${match[2]}`);
+              return {
+                current: parseInt(match[1]),
+                total: parseInt(match[2])
+              };
+            }
+          }
+        }
+      }
+    } else {
+      console.log('Xero Cash Coding Filter: Show more button not found');
+    }
+    
+    // Strategy 4: Search anywhere on the page for the pattern
+    console.log('Xero Cash Coding Filter: [Strategy 4] Searching entire page...');
+    const allElements = document.querySelectorAll('*');
+    let foundElements = [];
+    
+    for (let i = 0; i < allElements.length; i++) {
+      const el = allElements[i];
+      // Only check text nodes directly, not nested content
+      if (el.children.length === 0) {
+        const text = el.textContent.trim();
+        if (text.match(/^Displaying \d+ of \d+$/)) {
+          foundElements.push({
+            element: el,
+            text: text,
+            tag: el.tagName,
+            classes: el.className,
+            id: el.id
+          });
+        }
+      }
+    }
+    
+    console.log(`Xero Cash Coding Filter: Found ${foundElements.length} elements with "Displaying X of Y" pattern`);
+    for (let i = 0; i < foundElements.length; i++) {
+      const info = foundElements[i];
+      console.log(`Xero Cash Coding Filter: Element[${i}]: ${info.tag}.${info.classes}#${info.id} text: "${info.text}"`);
+      
+      const style = window.getComputedStyle(info.element);
+      const visible = style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+      console.log(`Xero Cash Coding Filter: Element[${i}] visible: ${visible}, display: ${style.display}, visibility: ${style.visibility}`);
+      
+      if (visible) {
+        const match = info.text.match(/Displaying (\d+) of (\d+)/);
+        if (match) {
+          console.log(`Xero Cash Coding Filter: [Strategy 4 SUCCESS] Found display counts: ${match[1]} of ${match[2]}`);
+          return {
+            current: parseInt(match[1]),
+            total: parseInt(match[2])
+          };
+        }
+      }
+    }
+    
+    console.error('Xero Cash Coding Filter: [ALL STRATEGIES FAILED] Could not find display counts');
+    console.log('Xero Cash Coding Filter: Dumping page info for debugging:');
+    console.log(`Xero Cash Coding Filter: URL: ${window.location.href}`);
+    console.log(`Xero Cash Coding Filter: Document ready state: ${document.readyState}`);
+    
     return null;
   }
 
@@ -278,34 +392,46 @@
   }
 
   // Wait for row count to increase
-  function waitForRowsToLoad(previousCount, timeout = 10000) {
-    XCCFLog('waitForRowsToLoad start');
+  function waitForRowsToLoad(previousCount, timeout = 30000) {
+    XCCFLog('waitForRowsToLoad start - previousCount: ' + previousCount);
     return new Promise((resolve, reject) => {
       const startTime = Date.now();
       const pollInterval = 500; // Check every 500ms
+      let checkAttempts = 0;
 
       function checkCount() {
+        checkAttempts++;
+        const elapsed = Date.now() - startTime;
+        console.log(`Xero Cash Coding Filter: waitForRowsToLoad attempt ${checkAttempts}, elapsed: ${elapsed}ms`);
+        
         const counts = getDisplayCounts();
         
         if (!counts) {
-          if (Date.now() - startTime > timeout) {
-            reject(new Error('Timeout: Could not read display counts'));
+          console.warn(`Xero Cash Coding Filter: Could not read display counts (attempt ${checkAttempts})`);
+          if (elapsed > timeout) {
+            const errorMsg = `Timeout: Could not read display counts after ${timeout}ms (${checkAttempts} attempts). Loaded ${previousCount} rows.`;
+            console.error('Xero Cash Coding Filter: ' + errorMsg);
+            reject(new Error(errorMsg));
             return;
           }
           setTimeout(checkCount, pollInterval);
           return;
         }
 
+        console.log(`Xero Cash Coding Filter: Current count: ${counts.current}, Previous: ${previousCount}, Total: ${counts.total}`);
+
         // Check if count has increased
         if (counts.current > previousCount) {
-          console.log(`Xero Cash Coding Filter: Rows loaded, now at ${counts.current} of ${counts.total}`);
+          console.log(`Xero Cash Coding Filter: ✓ Rows loaded successfully, now at ${counts.current} of ${counts.total}`);
           resolve(counts);
         } else if (counts.current === counts.total) {
           // All rows are loaded
-          console.log('Xero Cash Coding Filter: All rows loaded');
+          console.log('Xero Cash Coding Filter: ✓ All rows loaded');
           resolve(counts);
-        } else if (Date.now() - startTime > timeout) {
-          reject(new Error(`Timeout: Row count did not increase from ${previousCount}`));
+        } else if (elapsed > timeout) {
+          const errorMsg = `Timeout: Row count did not increase from ${previousCount} after ${timeout}ms (${checkAttempts} attempts). Current: ${counts.current} of ${counts.total}`;
+          console.error('Xero Cash Coding Filter: ' + errorMsg);
+          reject(new Error(errorMsg));
         } else {
           // Keep checking
           setTimeout(checkCount, pollInterval);
