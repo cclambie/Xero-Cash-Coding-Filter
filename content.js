@@ -20,6 +20,7 @@
 
     console.log('Xero Cash Coding Filter: Elements found, initializing...');
     addLoadAllButton();
+    addExportButton();
     addFilterRow();
   }
 
@@ -57,6 +58,42 @@
     // Insert after the "Show more" button
     showMoreContainer.parentNode.insertBefore(loadAllContainer, showMoreContainer.nextSibling);
     XCCFLog('Load all button added');
+  }
+
+  // Add "Export" button next to "Load all" button
+  function addExportButton() {
+    XCCFLog('addExportButton');
+    
+    const loadAllButton = document.getElementById('xero-filter-load-all-btn');
+    if (!loadAllButton) {
+      console.log('Xero Cash Coding Filter: Load all button not found, will retry export button creation');
+      return;
+    }
+
+    // Check if export button already exists
+    if (document.getElementById('xero-filter-export-btn')) return;
+
+    // Create the "Export" button by cloning the "Load all" button structure
+    const exportContainer = loadAllButton.cloneNode(true);
+    exportContainer.id = 'xero-filter-export-btn';
+    
+    // Update the link and text
+    const link = exportContainer.querySelector('a');
+    const span = exportContainer.querySelector('span.text');
+    
+    if (link && span) {
+      link.onclick = function(e) {
+        e.preventDefault();
+        exportSelectedToCSV();
+        return false;
+      };
+      span.textContent = 'Export';
+      span.setAttribute('data-automationid', 'Export-button');
+    }
+
+    // Insert after the "Load all" button
+    loadAllButton.parentNode.insertBefore(exportContainer, loadAllButton.nextSibling);
+    XCCFLog('Export button added');
   }
 
   // Parse the "Displaying X of Y" text
@@ -606,6 +643,186 @@
     });
 
     console.log(`Xero Cash Coding Filter: ${checked ? 'Selected' : 'Deselected'} all filtered items`);
+  }
+
+  // Export selected rows to CSV
+  function exportSelectedToCSV() {
+    console.log('Xero Cash Coding Filter: exportSelectedToCSV() - Starting export process...');
+    
+    // Step 1: Extract account name from the page header
+    console.log('Xero Cash Coding Filter: [Step 1] Extracting account name...');
+    let accountName = 'transactions';
+    const accountHeader = document.querySelector('.bankaccountheader--text');
+    
+    if (accountHeader) {
+      console.log('Xero Cash Coding Filter: Found account header element');
+      // Get the text content and remove the number part (inside <em> tag)
+      const emElement = accountHeader.querySelector('em.bankaccountheader--number');
+      if (emElement) {
+        // Clone the header, remove the <em> element, and get the clean text
+        const headerClone = accountHeader.cloneNode(true);
+        const emClone = headerClone.querySelector('em.bankaccountheader--number');
+        if (emClone) {
+          emClone.remove();
+        }
+        accountName = headerClone.textContent.trim();
+        console.log(`Xero Cash Coding Filter: Extracted account name: "${accountName}"`);
+      } else {
+        accountName = accountHeader.textContent.trim();
+        console.log(`Xero Cash Coding Filter: Account name (no em element): "${accountName}"`);
+      }
+    } else {
+      console.warn('Xero Cash Coding Filter: Account header element not found, using default name');
+    }
+    
+    // Step 2: Find the table body
+    console.log('Xero Cash Coding Filter: [Step 2] Finding table body...');
+    const tableBody = document.getElementById('ext-gen27');
+    if (!tableBody) {
+      console.error('Xero Cash Coding Filter: Table body not found');
+      alert('Error: Could not find the transaction table. Please try again.');
+      return;
+    }
+    console.log('Xero Cash Coding Filter: Table body found');
+    
+    // Step 3: Find all selected rows
+    console.log('Xero Cash Coding Filter: [Step 3] Finding selected rows...');
+    const allRows = tableBody.querySelectorAll('.x-grid3-row');
+    const selectedRows = [];
+    
+    allRows.forEach((row, index) => {
+      // Check if the row has the "selected" class
+      if (row.classList.contains('x-grid3-row-selected')) {
+        selectedRows.push(row);
+        console.log(`Xero Cash Coding Filter: Row ${index} is selected`);
+      }
+    });
+    
+    console.log(`Xero Cash Coding Filter: Found ${selectedRows.length} selected rows out of ${allRows.length} total rows`);
+    
+    if (selectedRows.length === 0) {
+      console.warn('Xero Cash Coding Filter: No rows selected');
+      alert('Please select at least one row to export.');
+      return;
+    }
+    
+    // Step 4: Get column headers from the table header
+    console.log('Xero Cash Coding Filter: [Step 4] Extracting column headers...');
+    const tableHeader = document.getElementById('ext-gen26');
+    if (!tableHeader) {
+      console.error('Xero Cash Coding Filter: Table header not found');
+      alert('Error: Could not find the table header. Please try again.');
+      return;
+    }
+    
+    const headerRow = tableHeader.querySelector('.x-grid3-hd-row:not(#xero-filter-row)');
+    if (!headerRow) {
+      console.error('Xero Cash Coding Filter: Header row not found');
+      alert('Error: Could not find the header row. Please try again.');
+      return;
+    }
+    
+    const headers = [];
+    const headerCells = headerRow.querySelectorAll('td');
+    
+    headerCells.forEach((cell, index) => {
+      const columnClass = Array.from(cell.classList).find(c => c.startsWith('x-grid3-td-'));
+      
+      // Skip the checkbox column
+      if (columnClass === 'x-grid3-td-checker') {
+        console.log(`Xero Cash Coding Filter: Skipping checkbox column at index ${index}`);
+        return;
+      }
+      
+      // Get the header text
+      const headerInner = cell.querySelector('.x-grid3-hd-inner');
+      if (headerInner) {
+        const headerText = headerInner.textContent.trim();
+        headers.push({
+          text: headerText,
+          columnClass: columnClass
+        });
+        console.log(`Xero Cash Coding Filter: Column ${index}: "${headerText}" (${columnClass})`);
+      }
+    });
+    
+    console.log(`Xero Cash Coding Filter: Found ${headers.length} columns to export`);
+    
+    // Step 5: Build CSV data
+    console.log('Xero Cash Coding Filter: [Step 5] Building CSV data...');
+    const csvRows = [];
+    
+    // Add header row
+    const headerRow_csv = headers.map(h => escapeCSVValue(h.text)).join(',');
+    csvRows.push(headerRow_csv);
+    console.log(`Xero Cash Coding Filter: Header row: ${headerRow_csv}`);
+    
+    // Add data rows
+    selectedRows.forEach((row, rowIndex) => {
+      const rowData = [];
+      
+      headers.forEach(header => {
+        const cell = row.querySelector(`.${header.columnClass}`);
+        if (cell) {
+          const cellInner = cell.querySelector('.x-grid3-cell-inner');
+          const cellValue = cellInner ? cellInner.textContent.trim() : '';
+          rowData.push(escapeCSVValue(cellValue));
+        } else {
+          rowData.push('');
+        }
+      });
+      
+      const rowCSV = rowData.join(',');
+      csvRows.push(rowCSV);
+      console.log(`Xero Cash Coding Filter: Row ${rowIndex + 1}: ${rowCSV.substring(0, 100)}...`);
+    });
+    
+    const csvContent = csvRows.join('\n');
+    console.log(`Xero Cash Coding Filter: Total CSV size: ${csvContent.length} characters`);
+    
+    // Step 6: Create filename with current date
+    console.log('Xero Cash Coding Filter: [Step 6] Creating filename...');
+    const today = new Date();
+    const dateStr = today.getFullYear() + '-' + 
+                    String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+                    String(today.getDate()).padStart(2, '0');
+    const filename = `${accountName}-xero-transactions-${dateStr}.csv`;
+    console.log(`Xero Cash Coding Filter: Filename: ${filename}`);
+    
+    // Step 7: Create Blob and trigger download
+    console.log('Xero Cash Coding Filter: [Step 7] Creating download...');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    link.style.display = 'none';
+    
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    // Clean up the URL object
+    URL.revokeObjectURL(url);
+    
+    console.log(`Xero Cash Coding Filter: ✓ Export complete! Downloaded ${selectedRows.length} rows to ${filename}`);
+    alert(`Successfully exported ${selectedRows.length} rows to ${filename}`);
+  }
+
+  // Helper function to escape CSV values
+  function escapeCSVValue(value) {
+    // Convert to string
+    const str = String(value);
+    
+    // If the value contains comma, quote, or newline, wrap it in quotes and escape quotes
+    if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+      // Escape quotes by doubling them
+      const escaped = str.replace(/"/g, '""');
+      return `"${escaped}"`;
+    }
+    
+    return str;
   }
 
   // Initialize when ready
