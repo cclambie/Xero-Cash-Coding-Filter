@@ -715,14 +715,23 @@
     if (!tableBody) return;
 
     const rows = tableBody.querySelectorAll('.x-grid3-row');
-    
+
     rows.forEach(row => {
       // Only check/uncheck visible rows
       if (row.style.display !== 'none') {
         const checkbox = row.querySelector('.x-grid3-row-checker');
         if (checkbox) {
-          // Simulate a click on the checkbox
-          checkbox.click();
+          // Check if the row is currently selected
+          const isSelected = row.classList.contains('x-grid3-row-selected');
+
+          // Only click if we need to change the state
+          if (checked && !isSelected) {
+            // Need to select but not selected - click it
+            checkbox.click();
+          } else if (!checked && isSelected) {
+            // Need to deselect but is selected - click it
+            checkbox.click();
+          }
         }
       }
     });
