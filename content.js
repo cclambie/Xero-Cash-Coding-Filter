@@ -5,6 +5,15 @@
 
   console.log('Xero Cash Coding Filter: Extension loaded');
 
+  // Store filter values globally so they persist when row is re-added
+  const filterState = {
+    payee: '',
+    reference: '',
+    description: ''
+  };
+
+  let mutationObserver = null;
+
   // Wait for the DOM to be ready
   function init() {
     // Check if the required elements exist
@@ -22,6 +31,44 @@
     addLoadAllButton();
     addExportButton();
     addFilterRow();
+    setupMutationObserver();
+  }
+
+  // Setup MutationObserver to watch for table changes
+  function setupMutationObserver() {
+    const tableHeader = document.getElementById('ext-gen26');
+    if (!tableHeader) {
+      console.log('Xero Cash Coding Filter: Cannot setup observer - table header not found');
+      return;
+    }
+
+    // Disconnect existing observer if any
+    if (mutationObserver) {
+      mutationObserver.disconnect();
+    }
+
+    // Create new observer
+    mutationObserver = new MutationObserver((mutations) => {
+      // Check if filter row still exists
+      const filterRow = document.getElementById('xero-filter-row');
+
+      if (!filterRow) {
+        XCCFLog('Filter row was removed, re-adding...');
+        // Small delay to ensure Xero has finished its updates
+        setTimeout(() => {
+          addFilterRow();
+        }, 100);
+      }
+    });
+
+    // Start observing the table header for changes
+    mutationObserver.observe(tableHeader, {
+      childList: true,
+      subtree: true,
+      attributes: false
+    });
+
+    XCCFLog('MutationObserver setup complete');
   }
 
   // Add "Load all" button next to "Show more" button
