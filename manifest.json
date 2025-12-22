@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Xero Cash Coding Filter",
-  "version": "1.0.1",
+  "version": "1.0.4",
   "description": "Adds filtering and bulk loading functionality to Xero Cash Coding page",
   "icons": {
     "48": "icon.png",
