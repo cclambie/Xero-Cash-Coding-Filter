@@ -1,0 +1,13 @@
+/* Stop page scroll when grid reaches boundaries */
+.x-grid3-viewport {
+  overscroll-behavior: contain;
+}
+
+/* Make the scroller a proper scroll container */
+#ext-gen25.x-grid3-scroller {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: auto !important;
+  /* Adjust height as needed, or let JS handle it */
+  max-height: 70vh;
+}

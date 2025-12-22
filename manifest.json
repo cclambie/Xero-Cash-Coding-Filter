@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Xero Cash Coding Filter",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Adds filtering and bulk loading functionality to Xero Cash Coding page",
   "icons": {
     "48": "icon.png",
@@ -11,7 +11,7 @@
     {
       "matches": ["https://go.xero.com/Bank/FastCoding.aspx*"],
       "js": ["content.js"],
-      "css": ["styles.css"],
+      "css": ["styles.css", "fix.css"],
       "run_at": "document_idle"
     }
   ],
