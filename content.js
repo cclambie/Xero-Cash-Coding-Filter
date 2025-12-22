@@ -573,6 +573,18 @@
         checkbox.id = 'xero-filter-select-all';
         checkbox.className = 'xero-filter-checkbox';
         checkbox.title = 'Select all filtered items';
+
+        // Prevent click events from bubbling
+        checkbox.onclick = function(e) {
+          e.stopPropagation();
+        };
+        checkbox.onmousedown = function(e) {
+          e.stopPropagation();
+        };
+        checkbox.onmouseup = function(e) {
+          e.stopPropagation();
+        };
+
         checkbox.onchange = function() {
           selectAllFiltered(this.checked);
         };
@@ -592,6 +604,21 @@
         input.className = 'xero-filter-input';
         input.placeholder = 'Filter...';
         input.dataset.column = columnClass;
+
+        // Prevent click events from bubbling to row below
+        input.onclick = function(e) {
+          e.stopPropagation();
+        };
+        input.onmousedown = function(e) {
+          e.stopPropagation();
+        };
+        input.onmouseup = function(e) {
+          e.stopPropagation();
+        };
+        input.onfocus = function(e) {
+          e.stopPropagation();
+        };
+
         input.onchange = function() {
           applyFilters();
         };
@@ -605,6 +632,17 @@
       filterCell.appendChild(cellDiv);
       filterRow.appendChild(filterCell);
     });
+
+    // Prevent all click events on the filter row from bubbling to rows below
+    filterRow.onclick = function(e) {
+      e.stopPropagation();
+    };
+    filterRow.onmousedown = function(e) {
+      e.stopPropagation();
+    };
+    filterRow.onmouseup = function(e) {
+      e.stopPropagation();
+    };
 
     // Insert filter row as the first row in thead
     thead.insertBefore(filterRow, headerRow);
