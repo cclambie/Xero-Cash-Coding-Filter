@@ -831,6 +831,28 @@
 
     // Insert filter row as the first row in thead
     thead.insertBefore(filterRow, headerRow);
+
+    // Adjust parent container heights to accommodate the new filter row
+    setTimeout(() => {
+      const filterRowHeight = filterRow.offsetHeight;
+      if (filterRowHeight > 0) {
+        const container22 = document.getElementById('ext-gen22');
+        const container19 = document.getElementById('ext-gen19');
+
+        if (container22) {
+          const currentHeight = parseInt(container22.style.height) || container22.offsetHeight;
+          container22.style.height = (currentHeight + filterRowHeight) + 'px';
+          XCCFLog(`Adjusted #ext-gen22 height from ${currentHeight}px to ${currentHeight + filterRowHeight}px`);
+        }
+
+        if (container19) {
+          const currentHeight = parseInt(container19.style.height) || container19.offsetHeight;
+          container19.style.height = (currentHeight + filterRowHeight) + 'px';
+          XCCFLog(`Adjusted #ext-gen19 height from ${currentHeight}px to ${currentHeight + filterRowHeight}px`);
+        }
+      }
+    }, 50);
+
     XCCFLog('Filter row added');
   }
 

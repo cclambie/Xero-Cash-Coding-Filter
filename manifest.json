@@ -1,11 +1,17 @@
 {
   "manifest_version": 2,
   "name": "Xero Cash Coding Filter",
-  "version": "1.0.4",
-  "description": "Adds filtering and bulk loading functionality to Xero Cash Coding page",
+  "version": "1.0.6",
+  "description": "Adds filtering and bulk loading functionality to Xero Cash Coding page, plus optional sorting on the Bank Statements page.",
   "icons": {
     "48": "icon.png",
     "96": "icon.png"
+  },
+  "browser_action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icon.png"
+    }
   },
   "content_scripts": [
     {
@@ -13,9 +19,23 @@
       "js": ["content.js"],
       "css": ["styles.css", "fix.css"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://go.xero.com/Bank/*",
+        "https://go.xero.com/BankRec/*"
+      ],
+      "js": ["statements.js"],
+      "run_at": "document_idle"
     }
   ],
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": false
+  },
   "permissions": [
-    "https://go.xero.com/*"
+    "https://go.xero.com/*",
+    "storage",
+    "tabs"
   ]
 }
