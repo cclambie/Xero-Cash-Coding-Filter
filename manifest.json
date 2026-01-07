@@ -7,6 +7,11 @@
     "48": "icon.png",
     "96": "icon.png"
   },
+    "applications": {
+    "gecko": {
+      "id": "xero-cash-coding-filter@craiglambie.com"
+    }
+  },
   "browser_action": {
     "default_popup": "popup.html",
     "default_icon": {

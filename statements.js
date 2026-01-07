@@ -1,4 +1,5 @@
 // statements.js
+const API = (typeof browser !== 'undefined') ? browser : chrome;
 
 (function () {
   function sortBankAccountOptions() {
@@ -55,7 +56,7 @@
   }
 
   function initIfEnabled() {
-    browser.storage.sync.get({ sortStatementsDropdown: true })
+    API.storage.sync.get({ sortStatementsDropdown: true })
       .then(result => {
         if (result.sortStatementsDropdown) {
           LogConsoleXero('Feature is ENABLED (default or user-set)');
@@ -80,7 +81,7 @@
   }
 
   // Listen for messages from popup
-  browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  API.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'sortNow') {
       LogConsoleXero('Manual sort triggered from popup');
       const success = sortBankAccountOptions();

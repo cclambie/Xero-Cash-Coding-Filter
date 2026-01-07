@@ -1,18 +1,20 @@
 // popup.js
+const API = (typeof browser !== 'undefined') ? browser : chrome;
+
 document.addEventListener('DOMContentLoaded', () => {
   const checkbox = document.getElementById('sortStatementsDropdown');
   const sortNowBtn = document.getElementById('sortNowBtn');
   const statusMessage = document.getElementById('statusMessage');
 
   // Load current setting
-  browser.storage.sync.get({ sortStatementsDropdown: true })
+  API.storage.sync.get({ sortStatementsDropdown: true })
     .then(result => {
       checkbox.checked = result.sortStatementsDropdown;
     });
 
   // Save on change
   checkbox.addEventListener('change', () => {
-    browser.storage.sync.set({
+    API.storage.sync.set({
       sortStatementsDropdown: checkbox.checked
     });
     
@@ -28,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showStatus('Sorting...', 'info');
 
     // Query the active tab
-    browser.tabs.query({ active: true, currentWindow: true })
+    API.tabs.query({ active: true, currentWindow: true })
       .then(tabs => {
         const activeTab = tabs[0];
         
@@ -40,7 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Send message to content script to sort
-        browser.tabs.sendMessage(activeTab.id, { action: 'sortNow' })
+        API.tabs.sendMessage(activeTab.id, { action: 'sortNow' })
           .then(response => {
             if (response && response.success) {
               showStatus('✓ Sorted successfully!', 'success');
