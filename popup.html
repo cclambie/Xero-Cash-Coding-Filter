@@ -67,6 +67,10 @@
       accent-color: #667eea;
     }
     
+    input[type="file"] {
+      display: none;
+    }
+    
     label {
       font-size: 13px;
       line-height: 1.4;
@@ -170,11 +174,26 @@
         <span>Sort Accounts Now</span>
       </button>
       <div class="status" id="statusMessage"></div>
+      <button class="btn btn-primary" id="exportReportingTableBtn">
+        <span>📊</span>
+        <span>Export Reporting Table</span>
+      </button>
+      <div class="status" id="exportStatusMessage"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🔄 Bulk Remove & Redo</div>
+      <input type="file" id="urlFileInput" accept=".txt">
+      <button class="btn btn-primary" id="bulkRemoveBtn">
+        <span>📁</span>
+        <span>Load URLs & Process</span>
+      </button>
+      <div class="status" id="bulkStatusMessage"></div>
     </div>
   </div>
 
   <div class="footer">
-    v1.0.6 • Xero Cash Coding Filter
+    v1.0.7 • Xero Cash Coding Filter
   </div>
 
   <script src="popup.js"></script>

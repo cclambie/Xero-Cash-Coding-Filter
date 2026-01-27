@@ -2,6 +2,51 @@
 const API = (typeof browser !== 'undefined') ? browser : chrome;
 
 (function () {
+
+  //new bit for transfer bank account sorter
+    function sortAutocompleteSuggestionsForTransferAccount() {
+      const suggestionBoxes = Array.from(
+        document.querySelectorAll('div[id^="transferAccount"][id$="_suggestions"]')
+      );
+
+      const suggestions = suggestionBoxes.find(el => {
+        const style = window.getComputedStyle(el);
+        return style.visibility !== 'hidden' && style.display !== 'none';
+      });
+
+      if (!suggestions) {
+        LogConsoleXero('no visible transferAccount*_suggestions found');
+        return false;
+      }
+
+      const inner = suggestions.firstElementChild;
+      if (!inner) return false;
+
+      const items = Array.from(inner.children).filter(el => el.tagName === 'DIV');
+      if (!items.length) return false;
+
+      const selectedEl = inner.querySelector('.selected');
+      const selectedText = selectedEl ? selectedEl.textContent.trim() : null;
+
+      items.sort((a, b) => {
+        const textA = a.textContent.trim().toLowerCase();
+        const textB = b.textContent.trim().toLowerCase();
+        return textA.localeCompare(textB);
+      });
+
+      items.forEach(el => inner.appendChild(el));
+
+      if (selectedText) {
+        inner.querySelectorAll('.selected').forEach(el => el.classList.remove('selected'));
+        const newSelected = items.find(el => el.textContent.trim() === selectedText);
+        if (newSelected) newSelected.classList.add('selected');
+      }
+
+      LogConsoleXero('transferAccount suggestions sorted ✓');
+      return true;
+    }
+    // end of new bit for bank account trasnkfer
+
   function sortBankAccountOptions() {
     const ul = document.querySelector('.bankaccountheader--list ul');
     if (!ul) {
@@ -61,6 +106,7 @@ const API = (typeof browser !== 'undefined') ? browser : chrome;
         if (result.sortStatementsDropdown) {
           LogConsoleXero('Feature is ENABLED (default or user-set)');
           waitForDropdownAndSort();
+          attachTransferAccountToggleListener();
         } else {
           LogConsoleXero('Feature is DISABLED by user');
         }
@@ -84,13 +130,41 @@ const API = (typeof browser !== 'undefined') ? browser : chrome;
   API.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'sortNow') {
       LogConsoleXero('Manual sort triggered from popup');
-      const success = sortBankAccountOptions();
-      sendResponse({ 
-        success: success,
-        message: success ? 'Sorted successfully' : 'Dropdown not found on this page'
+      const ok1 = sortBankAccountOptions();
+      const ok2 = sortTransferAccountDropdownOnce();
+      sendResponse({
+        success: ok1 || ok2,
+        message: (ok1 || ok2) ? 'Sorted what was available' : 'No sortable dropdown found on this page'
       });
     }
     return true; // Keep the message channel open for async response
   });
+
+  function attachTransferAccountToggleListener() {
+    // Only attach once
+    if (window.__xeroTransferToggleListenerAttached) return;
+    window.__xeroTransferToggleListenerAttached = true;
+
+    document.addEventListener('click', (e) => {
+      const a = e.target && e.target.closest
+        ? e.target.closest('a[id^="transferAccount"][id$="_toggle"]')
+        : null;
+
+      if (!a) return;
+
+      LogConsoleXero('transferAccount toggle clicked');
+
+      // Retry for up to ~2 seconds while suggestions appear/populate
+      let tries = 0;
+      const maxTries = 20;
+      const timer = setInterval(() => {
+        tries++;
+        const ok = sortAutocompleteSuggestionsForTransferAccount();
+        if (ok || tries >= maxTries) clearInterval(timer);
+      }, 100);
+    }, true);
+
+    LogConsoleXero('delegated transferAccount toggle listener attached');
+  }
 
 })();

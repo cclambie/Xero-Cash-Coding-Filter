@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xero Table to CSV Converter</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 300px;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            resize: vertical;
+            margin-bottom: 20px;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #0060df;
+        }
+
+        button {
+            background-color: #0060df;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 4px;
+            margin-right: 10px;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #003eaa;
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .output-section {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .output-section.visible {
+            display: block;
+        }
+
+        #csvOutput {
+            width: 100%;
+            min-height: 200px;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            background-color: #f9f9f9;
+            resize: vertical;
+        }
+
+        .stats {
+            background-color: #e8f4fd;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            color: #0060df;
+            font-weight: 600;
+        }
+
+        .error {
+            background-color: #ffe0e0;
+            color: #d00;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .error.visible {
+            display: block;
+        }
+
+        .instructions {
+            background-color: #fff3cd;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            color: #856404;
+        }
+
+        .instructions ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 Xero Table to CSV Converter</h1>
+
+        <div class="instructions">
+            <strong>Instructions:</strong>
+            <ul>
+                <li>Paste your Xero HTML table into the textarea below</li>
+                <li>Click "Convert to CSV"</li>
+                <li>View the results and download the CSV file</li>
+            </ul>
+            <strong>Extracted columns:</strong> Date, Gross, Related Account, Transaction URL
+        </div>
+
+        <div class="error" id="errorMessage"></div>
+
+        <label for="htmlInput">Paste HTML Table Here:</label>
+        <textarea id="htmlInput" placeholder="Paste your HTML table here..."></textarea>
+
+        <button id="convertBtn" onclick="convertToCSV()">Convert to CSV</button>
+        <button onclick="clearAll()">Clear</button>
+
+        <div class="output-section" id="outputSection">
+            <div class="stats" id="stats"></div>
+
+            <label for="csvOutput">CSV Output:</label>
+            <textarea id="csvOutput" readonly></textarea>
+
+            <button onclick="downloadCSV()">📥 Download CSV</button>
+            <button onclick="copyToClipboard()">📋 Copy to Clipboard</button>
+            <button onclick="GetHTMLParam()">Get HTML Param</button>
+        </div>
+    </div>
+
+    <script>
+        function convertToCSV() {
+            const htmlInput = document.getElementById('htmlInput').value.trim();
+            const errorDiv = document.getElementById('errorMessage');
+            const outputSection = document.getElementById('outputSection');
+
+            // Clear previous errors
+            errorDiv.classList.remove('visible');
+            errorDiv.textContent = '';
+
+            if (!htmlInput) {
+                showError('Please paste some HTML content first!');
+                return;
+            }
+
+            try {
+                // Parse the HTML
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(htmlInput, 'text/html');
+
+                // Find all table rows
+                const rows = doc.querySelectorAll('tr');
+
+                if (rows.length === 0) {
+                    showError('No table rows found in the HTML. Make sure you pasted a valid HTML table.');
+                    return;
+                }
+
+                const csvRows = [];
+                csvRows.push(['Date', 'Gross', 'Related Account', 'Transaction URL']);
+
+                let processedCount = 0;
+
+                rows.forEach(row => {
+                    const cells = row.querySelectorAll('td');
+
+                    if (cells.length < 3) {
+                        return; // Skip rows with too few cells
+                    }
+
+                    let date = '';
+                    let gross = '';
+                    let relatedAccount = '';
+                    let transactionUrl = '';
+
+                    // Extract data by looking at data-automationid attributes
+                    for (let cell of cells) {
+                        const anchor = cell.querySelector('a[data-automationid]');
+                        if (!anchor) continue;
+
+                        const automationId = anchor.getAttribute('data-automationid');
+                        const text = anchor.textContent.trim();
+                        const href = anchor.getAttribute('href');
+
+                        // Extract Date
+                        if (automationId && automationId.includes('-Date')) {
+                            date = text;
+                            if (href && href.includes('GeneralLedger/ShowSubsidiary.aspx')) {
+                                transactionUrl = href;
+                            }
+                        }
+
+                        // Extract Gross
+                        if (automationId && automationId.includes('-Gross')) {
+                            gross = text;
+                        }
+
+                        // Extract Related Account
+                        if (automationId && automationId.includes('-Related account')) {
+                            relatedAccount = text;
+                        }
+                    }
+
+                    // Only add row if we have at least a transaction URL
+                    if (transactionUrl && (date || gross || relatedAccount)) {
+                        csvRows.push([date, gross, relatedAccount, transactionUrl]);
+                        processedCount++;
+                    }
+                });
+
+                if (processedCount === 0) {
+                    showError('No valid transaction rows found. Make sure the HTML contains Xero transaction data.');
+                    return;
+                }
+
+                // Convert to CSV string
+                const csvContent = csvRows.map(row => 
+                    row.map(cell => {
+                        // Escape quotes and wrap in quotes if contains comma, quote, or newline
+                        const cellStr = String(cell);
+                        if (cellStr.includes(',') || cellStr.includes('"') || cellStr.includes('\n')) {
+                            return '"' + cellStr.replace(/"/g, '""') + '"';
+                        }
+                        return cellStr;
+                    }).join(',')
+                ).join('\n');
+
+                // Display results
+                document.getElementById('csvOutput').value = csvContent;
+                document.getElementById('stats').textContent = `✅ Successfully processed ${processedCount} transactions`;
+                outputSection.classList.add('visible');
+
+            } catch (error) {
+                showError('Error parsing HTML: ' + error.message);
+                console.error(error);
+            }
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = '❌ ' + message;
+            errorDiv.classList.add('visible');
+            document.getElementById('outputSection').classList.remove('visible');
+        }
+
+        function downloadCSV() {
+            const csvContent = document.getElementById('csvOutput').value;
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+
+            const timestamp = new Date().toISOString().slice(0, 10);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `xero_transactions_${timestamp}.csv`);
+            link.style.visibility = 'hidden';
+
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function copyToClipboard() {
+            const csvOutput = document.getElementById('csvOutput');
+            csvOutput.select();
+            document.execCommand('copy');
+
+            // Visual feedback
+            const btn = event.target;
+            const originalText = btn.textContent;
+            btn.textContent = '✅ Copied!';
+            setTimeout(() => {
+                btn.textContent = originalText;
+            }, 2000);
+        }
+
+        function clearAll() {
+            document.getElementById('htmlInput').value = '';
+            document.getElementById('csvOutput').value = '';
+            document.getElementById('outputSection').classList.remove('visible');
+            document.getElementById('errorMessage').classList.remove('visible');
+        }
+
+        function GetHTMLParam(){
+            const params = new URLSearchParams(window.location.search);
+            const htmlParam = params.get('tableHtml');
+            if (!htmlParam) return;
+
+            const textarea = document.getElementById('htmlInput');
+            if (!textarea) return;
+
+            textarea.value = decodeURIComponent(htmlParam);
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            // Listen for table HTML sent by the extension popup
+            chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+                if (request.action === "loadTableHtml") {
+                    document.getElementById("htmlInput").value = request.html;
+                    sendResponse({ ok: true });
+                }
+            });
+        });
+
+
+    // Auto-populate from ?tableHtml= if opened by the extension
+        (function () {
+            GetHTMLParam();
+        }
+        )();
+
+    </script>
+</body>
+</html>

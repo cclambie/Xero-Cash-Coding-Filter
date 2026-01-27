@@ -1305,4 +1305,32 @@
 
   }
 
+// Handle messages from popup (e.g., export reporting table)
+  browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    XCCFLog('Export Table listener active');
+    if (message.action === 'getReportingTableHtml') {
+      XCCFLog('getReportingTableHtml pressed');
+      try {
+        // Find the reporting table by data-automationid
+        const table = document.querySelector('table[data-automationid="report-grid-section-table"]');
+
+        if (!table) {
+          XCCFLog('No reporting table found');
+          sendResponse({ tableHtml: null });
+          return false;
+        }
+
+        XCCFLog('Returning reporting table HTML');
+        sendResponse({ tableHtml: table.outerHTML });
+      } catch (e) {
+        XCCFLog('Error extracting table HTML', e);
+        sendResponse({ tableHtml: null });
+      }
+      return true;
+    }
+
+    // For other actions, do nothing
+    return undefined;
+  });
+
 })();
