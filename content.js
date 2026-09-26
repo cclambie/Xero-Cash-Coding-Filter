@@ -1170,111 +1170,155 @@
   }
 
   // Copy selected rows to clipboard in tab-separated format
-  function copySelectedToClipboard() {
-    console.log('Xero Cash Coding Filter: copySelectedToClipboard() - Starting copy process...');
+function copySelectedToClipboard() {
+  console.log('Xero Cash Coding Filter: copySelectedToClipboard() - Starting copy process...');
 
-    // Find the table body
-    const tableBody = document.getElementById('ext-gen27');
-    if (!tableBody) {
-      console.error('Xero Cash Coding Filter: Table body not found');
-      alert('Error: Could not find the transaction table. Please try again.');
-      return;
-    }
-
-    // Find all selected rows
-    const allRows = tableBody.querySelectorAll('.x-grid3-row');
-    const selectedRows = [];
-
-    allRows.forEach((row, index) => {
-      if (row.classList.contains('x-grid3-row-selected')) {
-        selectedRows.push(row);
-      }
-    });
-
-    console.log(`Xero Cash Coding Filter: Found ${selectedRows.length} selected rows`);
-
-    if (selectedRows.length === 0) {
-      console.warn('Xero Cash Coding Filter: No rows selected');
-      alert('Please select at least one row to copy.');
-      return;
-    }
-
-    // Get column headers
-    const tableHeader = document.getElementById('ext-gen26');
-    if (!tableHeader) {
-      console.error('Xero Cash Coding Filter: Table header not found');
-      alert('Error: Could not find the table header. Please try again.');
-      return;
-    }
-
-    const headerRow = tableHeader.querySelector('.x-grid3-hd-row:not(#xero-filter-row)');
-    if (!headerRow) {
-      console.error('Xero Cash Coding Filter: Header row not found');
-      alert('Error: Could not find the header row. Please try again.');
-      return;
-    }
-
-    const headers = [];
-    const headerCells = headerRow.querySelectorAll('td');
-
-    headerCells.forEach((cell, index) => {
-      const columnClass = Array.from(cell.classList).find(c => c.startsWith('x-grid3-td-'));
-
-      // Skip the checkbox column
-      if (columnClass === 'x-grid3-td-checker') {
-        return;
-      }
-
-      // Get the header text
-      const headerInner = cell.querySelector('.x-grid3-hd-inner');
-      if (headerInner) {
-        const headerText = headerInner.textContent.trim();
-        headers.push({
-          text: headerText,
-          columnClass: columnClass
-        });
-      }
-    });
-
-    console.log(`Xero Cash Coding Filter: Found ${headers.length} columns to copy`);
-
-    // Build tab-separated data
-    const tsvRows = [];
-
-    // Add header row
-    const headerRow_tsv = headers.map(h => h.text).join('\t');
-    tsvRows.push(headerRow_tsv);
-
-    // Add data rows
-    selectedRows.forEach((row, rowIndex) => {
-      const rowData = [];
-
-      headers.forEach(header => {
-        const cell = row.querySelector(`.${header.columnClass}`);
-        if (cell) {
-          const cellInner = cell.querySelector('.x-grid3-cell-inner');
-          const cellValue = cellInner ? cellInner.textContent.trim() : '';
-          rowData.push(cellValue);
-        } else {
-          rowData.push('');
-        }
-      });
-
-      const rowTSV = rowData.join('\t');
-      tsvRows.push(rowTSV);
-    });
-
-    const tsvContent = tsvRows.join('\n');
-
-    // Copy to clipboard
-    navigator.clipboard.writeText(tsvContent).then(() => {
-      console.log(`Xero Cash Coding Filter: ✓ Copy complete! Copied ${selectedRows.length} rows to clipboard`);
-      alert(`Successfully copied ${selectedRows.length} rows to clipboard. You can now paste into Excel or Google Sheets.`);
-    }).catch(err => {
-      console.error('Xero Cash Coding Filter: Failed to copy to clipboard:', err);
-      alert('Error: Failed to copy to clipboard. Please try again.');
-    });
+  // Step 1: Extract Bank Account Name from #ext-gen52
+  console.log('Xero Cash Coding Filter: [Step 1] Extracting Bank Account Name...');
+  let bankAccountName = '';
+  const bankAccountElement = document.getElementById('ext-gen52');
+  
+  if (bankAccountElement) {
+    bankAccountName = bankAccountElement.textContent.trim();
+    console.log(`Xero Cash Coding Filter: Bank Account Name: "${bankAccountName}"`);
+  } else {
+    console.warn('Xero Cash Coding Filter: #ext-gen52 not found, using empty string');
   }
+
+  // Find the table body
+  const tableBody = document.getElementById('ext-gen27');
+  if (!tableBody) {
+    console.error('Xero Cash Coding Filter: Table body not found');
+    alert('Error: Could not find the transaction table. Please try again.');
+    return;
+  }
+
+  // Find all selected rows
+  const allRows = tableBody.querySelectorAll('.x-grid3-row');
+  const selectedRows = [];
+
+  allRows.forEach((row, index) => {
+    if (row.classList.contains('x-grid3-row-selected')) {
+      selectedRows.push(row);
+    }
+  });
+
+  console.log(`Xero Cash Coding Filter: Found ${selectedRows.length} selected rows`);
+
+  if (selectedRows.length === 0) {
+    console.warn('Xero Cash Coding Filter: No rows selected');
+    alert('Please select at least one row to copy.');
+    return;
+  }
+
+  // Get column headers and map them
+  const tableHeader = document.getElementById('ext-gen26');
+  if (!tableHeader) {
+    console.error('Xero Cash Coding Filter: Table header not found');
+    alert('Error: Could not find the table header. Please try again.');
+    return;
+  }
+
+  const headerRow = tableHeader.querySelector('.x-grid3-hd-row:not(#xero-filter-row)');
+  if (!headerRow) {
+    console.error('Xero Cash Coding Filter: Header row not found');
+    alert('Error: Could not find the header row. Please try again.');
+    return;
+  }
+
+  // Map column classes to their data
+  const columnMap = {};
+  const headerCells = headerRow.querySelectorAll('td');
+
+  headerCells.forEach((cell, index) => {
+    const columnClass = Array.from(cell.classList).find(c => c.startsWith('x-grid3-td-'));
+    
+    // Skip the checkbox column
+    if (columnClass === 'x-grid3-td-checker') {
+      return;
+    }
+
+    // Get the header text
+    const headerInner = cell.querySelector('.x-grid3-hd-inner');
+    if (headerInner) {
+      const headerText = headerInner.textContent.trim();
+      columnMap[columnClass] = headerText;
+    }
+  });
+
+  console.log('Xero Cash Coding Filter: Column map:', columnMap);
+
+  // Build tab-separated data with custom column order
+  const tsvRows = [];
+
+  // Add custom header row: Date, Bank Ac Name, Description, Company, Property, Spent
+  const customHeaders = ['Date', 'Bank Ac Name', 'Description', 'Company', 'Property', 'Spent'];
+  tsvRows.push(customHeaders.join('\t'));
+
+  // Add data rows
+  selectedRows.forEach((row, rowIndex) => {
+    // Extract all cell values
+    const dateCell = row.querySelector('.x-grid3-td-colDate .x-grid3-cell-inner');
+    const descriptionCell = row.querySelector('.x-grid3-td-colDescription .x-grid3-cell-inner');
+    const companyCell = row.querySelector('.x-grid3-td-colCompany .x-grid3-cell-inner');
+    const propertyCell = row.querySelector('.x-grid3-td-colProperty .x-grid3-cell-inner');
+    const spentCell = row.querySelector('.x-grid3-td-colSpent .x-grid3-cell-inner');
+    const recvdCell = row.querySelector('.x-grid3-td-colRecvd .x-grid3-cell-inner');
+
+    // Get values
+    const dateValue = dateCell ? dateCell.textContent.trim() : '';
+    const descriptionValue = descriptionCell ? descriptionCell.textContent.trim() : '';
+    const companyValue = companyCell ? companyCell.textContent.trim() : '';
+    const propertyValue = propertyCell ? propertyCell.textContent.trim() : '';
+    
+    // Handle Spent/Recvd logic
+    let spentValue = '';
+    const spentText = spentCell ? spentCell.textContent.trim() : '';
+    const recvdText = recvdCell ? recvdCell.textContent.trim() : '';
+    
+    if (spentText && spentText !== '' && spentText !== '\u00A0') {
+      // Spent column has value - make it negative
+      const numericValue = parseFloat(spentText.replace(/[^0-9.-]/g, ''));
+      if (!isNaN(numericValue)) {
+        spentValue = (-Math.abs(numericValue)).toString();
+      } else {
+        spentValue = '-' + spentText;
+      }
+    } else if (recvdText && recvdText !== '' && recvdText !== '\u00A0') {
+      // Recvd column has value - keep it positive
+      const numericValue = parseFloat(recvdText.replace(/[^0-9.-]/g, ''));
+      if (!isNaN(numericValue)) {
+        spentValue = Math.abs(numericValue).toString();
+      } else {
+        spentValue = recvdText;
+      }
+    }
+
+    // Build row in custom order: Date, Bank Ac Name, Description, Company, Property, Spent
+    const rowData = [
+      dateValue,
+      bankAccountName,
+      descriptionValue,
+      companyValue,
+      propertyValue,
+      spentValue
+    ];
+
+    const rowTSV = rowData.join('\t');
+    tsvRows.push(rowTSV);
+  });
+
+  const tsvContent = tsvRows.join('\n');
+
+  // Copy to clipboard
+  navigator.clipboard.writeText(tsvContent).then(() => {
+    console.log(`Xero Cash Coding Filter: ✓ Copy complete! Copied ${selectedRows.length} rows to clipboard`);
+    alert(`Successfully copied ${selectedRows.length} rows to clipboard in custom format. You can now paste into Google Sheets.`);
+  }).catch(err => {
+    console.error('Xero Cash Coding Filter: Failed to copy to clipboard:', err);
+    alert('Error: Failed to copy to clipboard. Please try again.');
+  });
+}
 
   // Helper function to escape CSV values
   function escapeCSVValue(value) {
@@ -1301,8 +1345,311 @@
 
   function XCCFLog(text){
 
-    console.log(`Xero Cash Coding Filter:` + text);
+    console.log(`XCCF Xero Cash Coding Filter:` + text);
 
+  }
+
+  // Add "Next Month" button functionality for Xero Reporting
+  function addNextMonthButton() {
+    // Check if we're on a reporting page
+    if (!window.location.href.includes('reporting.xero.com')) {
+      return;
+    }
+
+    // Find the date selector
+    const dateSelector = document.querySelector('.date-selector');
+    if (!dateSelector || document.getElementById('next-month-btn')) {
+      return; // Already added or selector not found
+    }
+    if (!dateSelector || document.getElementById('prev-month-btn')) {
+      return; // Already added or selector not found
+    }
+
+    XCCFLog('Adding Next button');
+
+    // Create the button
+    const button = document.createElement('button');
+    button.id = 'next-month-btn';
+    button.className = 'xui-button xui-button-standard xui-button-medium';
+    button.style.marginTop = '8px';
+    button.textContent = 'Nxt Period';
+    button.type = 'button';
+    button.tabIndex = 0;
+
+    /*
+    XCCFLog('Adding Prev button');
+    // Create the button
+    const buttonPrev = document.createElement('button');
+    button.id = 'prev-month-btn';
+    button.className = 'xui-button xui-button-standard xui-button-medium';
+    button.style.marginTop = '8px';
+    button.textContent = 'Prv Period';
+    button.type = 'button';
+    button.tabIndex = 0;
+    */
+
+    // Add click handler
+    button.addEventListener('click', function() {
+      XCCFLog('Next Period button clicked');
+      
+      const fromInput = document.getElementById('report-settings-custom-date-input-from');
+      const toInput = document.getElementById('report-settings-custom-date-input-to');
+      
+      if (!fromInput || !toInput) {
+        console.error('Date inputs not found');
+        return;
+      }
+
+      XCCFLog('Current dates: ' + fromInput.value + ' to ' + toInput.value);
+
+      // Convert current dates to dd/mm/yyyy and add 1 month
+      const newFromDate = addOneMonth(fromInput.value);
+      const newToDate = addOneMonth(toInput.value);
+      
+      if (!newFromDate || !newToDate) {
+        console.error('Could not parse dates');
+        return;
+      }
+      
+      XCCFLog('New dates: ' + newFromDate + ' to ' + newToDate);
+
+      // Set the FROM date and trigger tab
+      fromInput.focus();
+      fromInput.click();
+      
+      setTimeout(function() {
+        fromInput.value = newFromDate;
+        fromInput.dispatchEvent(new Event('input', { bubbles: true }));
+        fromInput.dispatchEvent(new Event('change', { bubbles: true }));
+        fromInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', keyCode: 9, bubbles: true }));
+        
+        // Set the TO date and trigger tab
+        setTimeout(function() {
+          toInput.focus();
+          toInput.click();
+          
+          setTimeout(function() {
+            toInput.value = newToDate;
+            toInput.dispatchEvent(new Event('input', { bubbles: true }));
+            toInput.dispatchEvent(new Event('change', { bubbles: true }));
+            toInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', keyCode: 9, bubbles: true }));
+            toInput.blur();
+            
+            XCCFLog('Dates updated - please press Update button');
+          }, 50);
+        }, 100);
+      }, 50);
+        
+        XCCFLog('Dates updated - please press Update button');
+      });
+/*
+    // Add click handler
+    buttonPrev.addEventListener('click', function() {
+      XCCFLog('Prev Period button clicked');
+      
+      const fromInput = document.getElementById('report-settings-custom-date-input-from');
+      const toInput = document.getElementById('report-settings-custom-date-input-to');
+      
+      if (!fromInput || !toInput) {
+        console.error('Date inputs not found');
+        return;
+      }
+
+      XCCFLog('Current dates: ' + fromInput.value + ' to ' + toInput.value);
+
+      // Convert current dates to dd/mm/yyyy and add 1 month
+      const newFromDate = removeOneMonth(fromInput.value);
+      const newToDate = removeOneMonth(toInput.value);
+      
+      if (!newFromDate || !newToDate) {
+        console.error('Could not parse dates');
+        return;
+      }
+      
+      XCCFLog('New dates: ' + newFromDate + ' to ' + newToDate);
+
+      // Set the FROM date and trigger tab
+      fromInput.focus();
+      fromInput.click();
+      
+      setTimeout(function() {
+        fromInput.value = newFromDate;
+        fromInput.dispatchEvent(new Event('input', { bubbles: true }));
+        fromInput.dispatchEvent(new Event('change', { bubbles: true }));
+        fromInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', keyCode: 9, bubbles: true }));
+        
+        // Set the TO date and trigger tab
+        setTimeout(function() {
+          toInput.focus();
+          toInput.click();
+          
+          setTimeout(function() {
+            toInput.value = newToDate;
+            toInput.dispatchEvent(new Event('input', { bubbles: true }));
+            toInput.dispatchEvent(new Event('change', { bubbles: true }));
+            toInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', keyCode: 9, bubbles: true }));
+            toInput.blur();
+            
+            XCCFLog('Dates updated - please press Update button');
+          }, 50);
+        }, 100);
+      }, 50);
+        
+        XCCFLog('Dates updated - please press Update button');
+      });
+  */
+
+    // Insert button after the date selector
+    const dateRangeTile = document.querySelector('[data-automationid="date-range-tile"]');
+    if (dateRangeTile) {
+      // Create a wrapper div to hold the button
+      const buttonWrapper = document.createElement('div');
+      buttonWrapper.style.marginTop = '4px';
+      buttonWrapper.appendChild(button);
+      //buttonWrapper.appendChild(buttonPrev);
+
+      // Insert after the date selector
+      dateSelector.parentNode.insertBefore(buttonWrapper, dateSelector.nextSibling);
+      XCCFLog('Next Month button added successfully');
+    }
+  }
+
+  // Add one month to a date string (handles both "1 May 2024" and "dd/mm/yyyy" formats)
+  function addOneMonth(dateStr) {
+      const months = {
+        'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,
+        'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12
+      };
+      
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      
+      const monthDays = [31, 30, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // Using 30 for Feb
+      
+      let day, month, year;
+      
+      // Try to parse "1 May 2024" format
+      const parts = dateStr.trim().split(' ');
+      if (parts.length === 3 && months[parts[1]]) {
+        day = parseInt(parts[0]);
+        month = months[parts[1]];
+        year = parseInt(parts[2]);
+      } else {
+        // Try dd/mm/yyyy format
+        const dateParts = dateStr.trim().split('/');
+        if (dateParts.length === 3) {
+          day = parseInt(dateParts[0]);
+          month = parseInt(dateParts[1]);
+          year = parseInt(dateParts[2]);
+        } else {
+          return null;
+        }
+      }
+      
+      if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
+      
+      // Add 1 to month
+      month = month + 1;
+      if (month > 12) {
+        month = 1;
+        year = year + 1;
+      }
+      
+      // Check if day is last day of original month, adjust to last day of new month
+      const maxDay = monthDays[month - 1];
+      if (day > maxDay) {
+        day = maxDay;
+      }
+      
+      // Return in dd/mm/yyyy format
+      const dd = String(day).padStart(2, '0');
+      const mm = String(month).padStart(2, '0');
+      return dd + '/' + mm + '/' + year;
+    }
+
+
+    // Remove one month from a date string (handles both "1 May 2024" and "dd/mm/yyyy" formats)
+  function removeOneMonth(dateStr) {
+      const months = {
+        'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,
+        'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12
+      };
+      
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      
+      const monthDays = [31, 30, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // Using 30 for Feb
+      
+      let day, month, year;
+      
+      // Try to parse "1 May 2024" format
+      const parts = dateStr.trim().split(' ');
+      if (parts.length === 3 && months[parts[1]]) {
+        day = parseInt(parts[0]);
+        month = months[parts[1]];
+        year = parseInt(parts[2]);
+      } else {
+        // Try dd/mm/yyyy format
+        const dateParts = dateStr.trim().split('/');
+        if (dateParts.length === 3) {
+          day = parseInt(dateParts[0]);
+          month = parseInt(dateParts[1]);
+          year = parseInt(dateParts[2]);
+        } else {
+          return null;
+        }
+      }
+      
+      if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
+      
+      // Subtract 1 from month
+      month = month - 1;
+      if (month < 1) {
+        month = 12;
+        year = year - 1;
+      }
+      
+      // Check if day exceeds the max day of new month, adjust to last day of new month
+      const maxDay = monthDays[month - 1];
+      if (day > maxDay) {
+        day = maxDay;
+      }
+      
+      // Return in dd/mm/yyyy format
+      const dd = String(day).padStart(2, '0');
+      const mm = String(month).padStart(2, '0');
+      return dd + '/' + mm + '/' + year;
+    }
+
+  // Initialize next month button for reporting pages
+  console.log('Xero Extension: Script loaded, URL is: ' + window.location.href);
+
+  if (window.location.href.includes('reporting.xero.com')) {
+    console.log('Xero Extension: On reporting page!');
+    XCCFLog('On reporting page, initializing next month button...');
+
+    // Try to add button immediately
+    setTimeout(function() {
+      console.log('Xero Extension: Attempting to add button...');
+      addNextMonthButton();
+    }, 2000);
+
+    // Watch for dynamic content changes (Xero uses React/SPA)
+    setTimeout(function() {
+      const targetNode = document.getElementById('report-settings');
+      if (targetNode) {
+        console.log('Xero Extension: Found report-settings, setting up observer');
+        const observer = new MutationObserver(function(mutations) {
+          addNextMonthButton();
+        });
+        observer.observe(targetNode, { childList: true, subtree: true });
+        XCCFLog('MutationObserver setup for reporting page');
+      } else {
+        console.log('Xero Extension: report-settings not found');
+      }
+    }, 3000);
+  } else {
+    console.log('Xero Extension: Not on reporting page');
   }
 
 // Handle messages from popup (e.g., export reporting table)
